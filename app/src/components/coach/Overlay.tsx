@@ -103,7 +103,7 @@ function Panel({
   )
   return (
     <section className="rounded-lg border border-primary/25 px-2.5 py-2" style={{ background }}>
-      <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-primary uppercase">
+      <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-primary uppercase">
         {onToggle ? (
           <button
             type="button"
@@ -273,7 +273,7 @@ export function Overlay() {
     return () => observer.disconnect()
   }, [])
 
-  const background = `rgba(38, 38, 36, ${settings.opacity})`
+  const background = `rgba(38, 27, 18, ${settings.opacity})`
   const collapse = (key: PanelKey) => ({
     collapsed: Boolean(settings.collapsed[key]),
     onToggle: () =>
@@ -431,7 +431,7 @@ export function Overlay() {
         {showTip ? (
           <div role="status" className="flex items-start gap-2 rounded-lg border border-primary/50 px-2.5 py-1.5" style={{ background }}>
             <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" />
-            <p className="font-serif text-[13px] leading-snug">{latestTip.text}</p>
+            <p className="text-[13px] leading-snug">{latestTip.text}</p>
           </div>
         ) : null}
 

@@ -67,7 +67,7 @@ function Shell() {
           <div className="flex min-w-0 items-center gap-3">
             <img src={iconUrl(info.icon)} alt="" className="size-9 shrink-0 rounded ring-1 ring-primary/40" draggable={false} />
             <div className="min-w-0">
-              <h1 className="truncate font-heading text-lg font-semibold">{info.title}</h1>
+              <h1 className="truncate font-heading text-lg font-semibold tracking-wide">{info.title}</h1>
               <p className="truncate text-sm text-muted-foreground">{info.description}</p>
             </div>
           </div>

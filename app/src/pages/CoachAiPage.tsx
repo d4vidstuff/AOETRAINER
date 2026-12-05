@@ -17,7 +17,7 @@ function Section({ title, description, action, children }: { title: string; desc
     <section className="flex flex-col gap-3 rounded-xl border bg-card/60 p-4">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="font-heading text-sm font-semibold">{title}</h3>
+          <h3 className="font-heading text-sm font-semibold tracking-wide">{title}</h3>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
         {action}
@@ -169,7 +169,7 @@ export function CoachAiPage() {
           <div className="flex flex-col items-center gap-3 text-center">
             <img src={iconUrl('game/units/125.png')} alt="" className="size-16 rounded-full ring-2 ring-primary/50" draggable={false} />
             <div>
-              <h2 className="font-heading text-xl font-semibold">Preparemos al coach</h2>
+              <h2 className="font-heading text-xl font-semibold tracking-wide">Preparemos al coach</h2>
               <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">
                 Corre en tu PC con Ollama: no paga nada por pregunta y tus partidas no salen de la computadora. Son dos pasos.
               </p>

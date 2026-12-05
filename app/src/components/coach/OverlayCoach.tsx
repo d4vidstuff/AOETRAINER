@@ -26,7 +26,7 @@ function Entry({ entry }: { entry: LiveEntry }) {
         {entry.question ? <span className="truncate">· {entry.question}</span> : <span>· consejo</span>}
       </div>
       {entry.text ? (
-        <p className="font-serif text-[13px] leading-snug">
+        <p className="text-[13px] leading-snug">
           {entry.text}
           {entry.pending ? <span className="ml-0.5 inline-block h-3 w-1 animate-pulse bg-primary/70 align-middle" /> : null}
         </p>

@@ -98,9 +98,9 @@ function AssistantTurn({ turn }: { turn: Turn }) {
     <div className="flex gap-3">
       <Avatar />
       <div className="min-w-0 flex-1 pt-1">
-        <div className="mb-1 font-heading text-xs font-semibold text-primary">Coach</div>
+        <div className="mb-1 font-heading text-xs font-semibold tracking-wider text-primary">Coach</div>
         {turn.content ? (
-          <div className="font-serif text-[16px] leading-relaxed">
+          <div className="text-[15px]">
             <Markdown text={turn.content} />
             {turn.pending ? <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-primary/70 align-middle" /> : null}
           </div>
@@ -408,7 +408,7 @@ export function ChatPanel({
             <div className="flex flex-col items-center gap-5 py-6 text-center">
               <img src={iconUrl(COACH_AVATAR)} alt="" className="size-16 rounded-full ring-2 ring-primary/50" draggable={false} />
               <div>
-                <h2 className="font-heading text-xl font-semibold">¿En qué te ayudo?</h2>
+                <h2 className="font-heading text-xl font-semibold tracking-wide">¿En qué te ayudo?</h2>
                 <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
                   Builds, civilizaciones y tus partidas. Respondo con los datos del juego, tus replays y las de los PRO.
                 </p>

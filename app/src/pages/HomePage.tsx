@@ -36,7 +36,7 @@ function NextGame() {
           <div className="flex min-w-0 items-center gap-4">
             <CivIcon civ={civ} className="size-16 ring-2 ring-primary/50" />
             <div className="min-w-0">
-              <div className="font-heading text-2xl font-semibold">{civ.name}</div>
+              <div className="font-heading text-2xl font-semibold tracking-wide">{civ.name}</div>
               <div className="text-sm">{build ? build.name : 'Sin estrategia elegida'}</div>
               <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
                 {rival ? <span>Rival: {rival.name}</span> : <span>Sin rival elegido</span>}
