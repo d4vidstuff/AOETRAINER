@@ -89,7 +89,17 @@ jobs:
 
       - name: Prueba de humo del núcleo empaquetado
         working-directory: core
-        run: python scripts/smoke_sidecar.py ../app/src-tauri/binaries/aoetrainer-core-x86_64-pc-windows-msvc.exe tests/fixtures/de-66.6.aoe2record
+        run: |
+          python scripts/smoke_sidecar.py ../app/src-tauri/binaries/aoetrainer-core-x86_64-pc-windows-msvc.exe tests/fixtures/de-68.9.aoe2record
+          python scripts/smoke_sidecar.py ../app/src-tauri/binaries/aoetrainer-core-x86_64-pc-windows-msvc.exe tests/fixtures/de-61.5.aoe2record
+
+      # Usa el servidor real del juego: si está caído no debe frenar la release.
+      - name: Prueba contra la API comunitaria (informativa)
+        continue-on-error: true
+        working-directory: core
+        env:
+          AOETRAINER_NETWORK_TESTS: "1"
+        run: python -m pytest -q -m network
 
       - uses: actions/setup-node@v7
         with:

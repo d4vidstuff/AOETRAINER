@@ -1,0 +1,546 @@
+{
+ "result": {
+  "code": 0,
+  "message": "SUCCESS"
+ },
+ "matchHistoryStats": [
+  {
+   "id": 525499540,
+   "creator_profile_id": 24575205,
+   "mapname": "Arabian Desert.rms",
+   "maxplayers": 2,
+   "matchtype_id": 18,
+   "options": "",
+   "slotinfo": "",
+   "description": "AUTOMATCH",
+   "startgametime": 1796408924,
+   "completiontime": 1796411713,
+   "observertotal": 0,
+   "matchhistoryreportresults": [
+    {
+     "matchhistory_id": 525499540,
+     "profile_id": 24575205,
+     "resulttype": 0,
+     "teamid": 0,
+     "civilization_id": 12,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1796408924
+    },
+    {
+     "matchhistory_id": 525499540,
+     "profile_id": 9337120,
+     "resulttype": 1,
+     "teamid": 1,
+     "civilization_id": 41,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1796408924
+    }
+   ],
+   "matchhistoryitems": [],
+   "matchurls": [
+    {
+     "profile_id": 9337120,
+     "url": "https://rl0aoelivemk2blob.blob.core.windows.net/cloudfiles/0217339/aoelive_/age2/replay/windows/4.0.0/0/M_525499540_8e6d3f40081ee6944efeb3a4774775477430c6aaa23fdbb6b2534795b088f1b9.gz",
+     "size": 1074438,
+     "datatype": 0
+    },
+    {
+     "profile_id": 24575205,
+     "url": "https://rl0aoelivemk2blob.blob.core.windows.net/cloudfiles/50257542/aoelive_/age2/replay/windows/4.0.0/0/M_525499540_62e527dcc6097a38eccfe5e77ccb1b2ecc639bf384205d8ffe434a64420340c1.gz",
+     "size": 1007005,
+     "datatype": 0
+    }
+   ],
+   "matchhistorymember": [
+    {
+     "matchhistory_id": 525499540,
+     "profile_id": 24575205,
+     "civilization_id": 12,
+     "statgroup_id": 13266516,
+     "teamid": 0,
+     "wins": 47,
+     "losses": 48,
+     "streak": -4,
+     "arbitration": 1,
+     "outcome": 0,
+     "oldrating": 996,
+     "newrating": 982,
+     "reporttype": 1
+    },
+    {
+     "matchhistory_id": 525499540,
+     "profile_id": 9337120,
+     "civilization_id": 41,
+     "statgroup_id": 5475259,
+     "teamid": 1,
+     "wins": 2857,
+     "losses": 2868,
+     "streak": 2,
+     "arbitration": 1,
+     "outcome": 1,
+     "oldrating": 1046,
+     "newrating": 1060,
+     "reporttype": 1
+    }
+   ],
+   "gamemod_id": 1824
+  },
+  {
+   "id": 525435966,
+   "creator_profile_id": 24575205,
+   "mapname": "Cliffbound.rms",
+   "maxplayers": 2,
+   "matchtype_id": 18,
+   "options": "",
+   "slotinfo": "",
+   "description": "AUTOMATCH",
+   "startgametime": 1796387626,
+   "completiontime": 1796389582,
+   "observertotal": 0,
+   "matchhistoryreportresults": [
+    {
+     "matchhistory_id": 525435966,
+     "profile_id": 24575205,
+     "resulttype": 0,
+     "teamid": 0,
+     "civilization_id": 26,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1796387626
+    },
+    {
+     "matchhistory_id": 525435966,
+     "profile_id": 11138513,
+     "resulttype": 1,
+     "teamid": 1,
+     "civilization_id": 7,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1796387626
+    }
+   ],
+   "matchhistoryitems": [],
+   "matchurls": [
+    {
+     "profile_id": 11138513,
+     "url": "https://rl0aoelivemk2blob.blob.core.windows.net/cloudfiles/31583111/aoelive_/age2/replay/windows/4.0.0/0/M_525435966_2f8d53c5950cc9c0215ee8f7d4855709070d5d59f26be11d684fe74c4ad4973.gz",
+     "size": 946654,
+     "datatype": 0
+    },
+    {
+     "profile_id": 24575205,
+     "url": "https://rl0aoelivemk2blob.blob.core.windows.net/cloudfiles/50257542/aoelive_/age2/replay/windows/4.0.0/0/M_525435966_ea19a10cf6fb999fd09351f206683f40677b52d3399bf5a0f8d80a727c24ff27.gz",
+     "size": 1034024,
+     "datatype": 0
+    }
+   ],
+   "matchhistorymember": [
+    {
+     "matchhistory_id": 525435966,
+     "profile_id": 24575205,
+     "civilization_id": 26,
+     "statgroup_id": 13266516,
+     "teamid": 0,
+     "wins": 47,
+     "losses": 47,
+     "streak": -3,
+     "arbitration": 1,
+     "outcome": 0,
+     "oldrating": 1011,
+     "newrating": 996,
+     "reporttype": 1
+    },
+    {
+     "matchhistory_id": 525435966,
+     "profile_id": 11138513,
+     "civilization_id": 7,
+     "statgroup_id": 6344163,
+     "teamid": 1,
+     "wins": 49,
+     "losses": 44,
+     "streak": 2,
+     "arbitration": 1,
+     "outcome": 1,
+     "oldrating": 1028,
+     "newrating": 1043,
+     "reporttype": 1
+    }
+   ],
+   "gamemod_id": 1824
+  },
+  {
+   "id": 525020314,
+   "creator_profile_id": 21868944,
+   "mapname": "Arena.rms",
+   "maxplayers": 2,
+   "matchtype_id": 18,
+   "options": "",
+   "slotinfo": "",
+   "description": "AUTOMATCH",
+   "startgametime": 1796204510,
+   "completiontime": 1796207554,
+   "observertotal": 0,
+   "matchhistoryreportresults": [
+    {
+     "matchhistory_id": 525020314,
+     "profile_id": 21868944,
+     "resulttype": 1,
+     "teamid": 0,
+     "civilization_id": 29,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1796204510
+    },
+    {
+     "matchhistory_id": 525020314,
+     "profile_id": 24575205,
+     "resulttype": 0,
+     "teamid": 1,
+     "civilization_id": 27,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1796204510
+    }
+   ],
+   "matchhistoryitems": [],
+   "matchurls": [
+    {
+     "profile_id": 21868944,
+     "url": "https://rl0aoelivemk2blob.blob.core.windows.net/cloudfiles/44986812/aoelive_/age2/replay/windows/4.0.0/0/M_525020314_adaf2176cd9d58c95430e5c085bd7e5024cb9204d5b0243302fc1d22810c24f9.gz",
+     "size": 991808,
+     "datatype": 0
+    },
+    {
+     "profile_id": 24575205,
+     "url": "https://rl0aoelivemk2blob.blob.core.windows.net/cloudfiles/50257542/aoelive_/age2/replay/windows/4.0.0/0/M_525020314_9df04750a386529bce40a1893396ab5441afed62dcb145d2a4c8883035ff73e2.gz",
+     "size": -1,
+     "datatype": 0
+    }
+   ],
+   "matchhistorymember": [
+    {
+     "matchhistory_id": 525020314,
+     "profile_id": 21868944,
+     "civilization_id": 29,
+     "statgroup_id": 12035964,
+     "teamid": 0,
+     "wins": 332,
+     "losses": 325,
+     "streak": 1,
+     "arbitration": 1,
+     "outcome": 1,
+     "oldrating": 1021,
+     "newrating": 1037,
+     "reporttype": 1
+    },
+    {
+     "matchhistory_id": 525020314,
+     "profile_id": 24575205,
+     "civilization_id": 27,
+     "statgroup_id": 13266516,
+     "teamid": 1,
+     "wins": 47,
+     "losses": 46,
+     "streak": -2,
+     "arbitration": 1,
+     "outcome": 0,
+     "oldrating": 1027,
+     "newrating": 1011,
+     "reporttype": 1
+    }
+   ],
+   "gamemod_id": 1824
+  },
+  {
+   "id": 111525655,
+   "creator_profile_id": 1631977,
+   "mapname": "Fortress.rms",
+   "maxplayers": 6,
+   "matchtype_id": 8,
+   "options": "",
+   "slotinfo": "",
+   "description": "AUTOMATCH",
+   "startgametime": 1629191769,
+   "completiontime": 1629194066,
+   "observertotal": 0,
+   "matchhistoryreportresults": [
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1631977,
+     "resulttype": 1,
+     "teamid": 0,
+     "civilization_id": 19,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1629191769
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 788243,
+     "resulttype": 0,
+     "teamid": 1,
+     "civilization_id": 15,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1629191769
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1597751,
+     "resulttype": 1,
+     "teamid": 0,
+     "civilization_id": 3,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1629191769
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1346485,
+     "resulttype": 0,
+     "teamid": 1,
+     "civilization_id": 12,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1629191769
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1626547,
+     "resulttype": 1,
+     "teamid": 0,
+     "civilization_id": 13,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1629191769
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 3547266,
+     "resulttype": 0,
+     "teamid": 1,
+     "civilization_id": 32,
+     "xpgained": 1,
+     "counters": "{}",
+     "matchstartdate": 1629191769
+    }
+   ],
+   "matchhistoryitems": [],
+   "matchurls": [
+    {
+     "profile_id": 1346485,
+     "url": "https://rl0aoelivemk2blob.blob.core.windows.net/cloudfiles/5846431/aoelive_/age2/replay/windows/4.0.0/0/M_111525655_1b733b54449e42875fbf1ae041258e04094501736dded3e1e6dfd06af220b2ca.gz",
+     "size": -1,
+     "datatype": 0
+    }
+   ],
+   "matchhistorymember": [
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1631977,
+     "civilization_id": 19,
+     "statgroup_id": 1412825,
+     "teamid": 0,
+     "wins": 85,
+     "losses": 113,
+     "streak": 1,
+     "arbitration": 1,
+     "outcome": 1,
+     "oldrating": 1372,
+     "newrating": 1386,
+     "reporttype": 1
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1626547,
+     "civilization_id": 13,
+     "statgroup_id": 1407568,
+     "teamid": 0,
+     "wins": 194,
+     "losses": 249,
+     "streak": 1,
+     "arbitration": 1,
+     "outcome": 1,
+     "oldrating": 1351,
+     "newrating": 1365,
+     "reporttype": 1
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1597751,
+     "civilization_id": 3,
+     "statgroup_id": 1379530,
+     "teamid": 0,
+     "wins": 164,
+     "losses": 176,
+     "streak": 1,
+     "arbitration": 1,
+     "outcome": 1,
+     "oldrating": 1532,
+     "newrating": 1546,
+     "reporttype": 1
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 788243,
+     "civilization_id": 15,
+     "statgroup_id": 647506,
+     "teamid": 1,
+     "wins": 336,
+     "losses": 442,
+     "streak": -1,
+     "arbitration": 2,
+     "outcome": 0,
+     "oldrating": 1312,
+     "newrating": 1298,
+     "reporttype": 3
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 1346485,
+     "civilization_id": 12,
+     "statgroup_id": 1137396,
+     "teamid": 1,
+     "wins": 33,
+     "losses": 19,
+     "streak": -1,
+     "arbitration": 2,
+     "outcome": 0,
+     "oldrating": 1410,
+     "newrating": 1396,
+     "reporttype": 3
+    },
+    {
+     "matchhistory_id": 111525655,
+     "profile_id": 3547266,
+     "civilization_id": 32,
+     "statgroup_id": 3221480,
+     "teamid": 1,
+     "wins": 131,
+     "losses": 108,
+     "streak": -3,
+     "arbitration": 2,
+     "outcome": 0,
+     "oldrating": 1463,
+     "newrating": 1449,
+     "reporttype": 3
+    }
+   ],
+   "gamemod_id": 669
+  }
+ ],
+ "profiles": [
+  {
+   "profile_id": 1597751,
+   "name": "/steam/76561198988863373",
+   "alias": "伐伐伐伐伐木工",
+   "personal_statgroup_id": 1379530,
+   "xp": 1424,
+   "level": 1,
+   "leaderboardregion_id": 2,
+   "country": "cn",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 788243,
+   "name": "/steam/76561197996110728",
+   "alias": "Evil Walks",
+   "personal_statgroup_id": 647506,
+   "xp": 3548,
+   "level": 2,
+   "leaderboardregion_id": 0,
+   "country": "fr",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 21868944,
+   "name": "/steam/76561199818154429",
+   "alias": "tito.joven",
+   "personal_statgroup_id": 12035964,
+   "xp": 654,
+   "level": 1,
+   "leaderboardregion_id": 0,
+   "country": "es",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 3547266,
+   "name": "/steam/76561198450856286",
+   "alias": "队友打架我劝导",
+   "personal_statgroup_id": 3221480,
+   "xp": 2232,
+   "level": 2,
+   "leaderboardregion_id": 2,
+   "country": "cn",
+   "clanlist_name": "BZBUT"
+  },
+  {
+   "profile_id": 1346485,
+   "name": "/steam/76561198449346531",
+   "alias": "TheViper",
+   "personal_statgroup_id": 1137396,
+   "xp": 69,
+   "level": 1,
+   "leaderboardregion_id": 2,
+   "country": "cn",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 24575205,
+   "name": "/steam/76561199055109337",
+   "alias": "TheViper",
+   "personal_statgroup_id": 13266516,
+   "xp": 90,
+   "level": 1,
+   "leaderboardregion_id": 2,
+   "country": "in",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 11138513,
+   "name": "/steam/76561198067110624",
+   "alias": "zdehly",
+   "personal_statgroup_id": 6344163,
+   "xp": 294,
+   "level": 1,
+   "leaderboardregion_id": 0,
+   "country": "pl",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 1631977,
+   "name": "/steam/76561198401035388",
+   "alias": "tonyborder",
+   "personal_statgroup_id": 1412825,
+   "xp": 517,
+   "level": 1,
+   "leaderboardregion_id": 4,
+   "country": "ar",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 1626547,
+   "name": "/steam/76561198396243388",
+   "alias": "GucciStone666",
+   "personal_statgroup_id": 1407568,
+   "xp": 1151,
+   "level": 1,
+   "leaderboardregion_id": 2,
+   "country": "cn",
+   "clanlist_name": ""
+  },
+  {
+   "profile_id": 9337120,
+   "name": "/xboxlive/DC4B0C132101E9AC6FDF448E48F4C0FB49157D25",
+   "alias": "cenker26",
+   "personal_statgroup_id": 5475259,
+   "xp": 5452,
+   "level": 2,
+   "leaderboardregion_id": 2,
+   "country": "tr",
+   "clanlist_name": ""
+  }
+ ]
+}

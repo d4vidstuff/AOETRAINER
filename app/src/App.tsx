@@ -3,6 +3,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { MatchSearch } from '@/components/MatchSearch'
 import { ReplayDrop } from '@/components/ReplayDrop'
 import { ReportView } from '@/components/ReportView'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -10,7 +11,16 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { analyzeReplay, CoreError, waitForCore } from '@/lib/core'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  analyzeCommunityMatch,
+  analyzeReplay,
+  CoreError,
+  waitForCore,
+  type CommunityMatch,
+  type CommunityPlayer,
+} from '@/lib/core'
+import { formatDate } from '@/lib/format'
 import type { MatchReport } from '@/lib/report'
 
 type CoreStatus = 'starting' | 'ready' | 'offline'
@@ -27,6 +37,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ report: MatchReport; fileName: string } | null>(null)
   const [version, setVersion] = useState<string | null>(null)
+  const [analyzingMatchId, setAnalyzingMatchId] = useState<number | null>(null)
 
   useEffect(() => {
     if (!isTauri()) return
@@ -50,18 +61,34 @@ export default function App() {
     setStatus((await waitForCore()) ? 'ready' : 'offline')
   }
 
-  async function handleFile(file: File) {
+  async function run(label: string, task: () => Promise<MatchReport>) {
     setBusy(true)
     setError(null)
     setResult(null)
     try {
-      const report = await analyzeReplay(file)
-      setResult({ report, fileName: file.name })
+      setResult({ report: await task(), fileName: label })
     } catch (caught) {
       setError(caught instanceof CoreError ? caught.message : 'Ocurrió un error inesperado.')
     } finally {
       setBusy(false)
     }
+  }
+
+  function handleFile(file: File) {
+    void run(file.name, () => analyzeReplay(file))
+  }
+
+  async function handleCommunityMatch(match: CommunityMatch, player: CommunityPlayer) {
+    setAnalyzingMatchId(match.match_id)
+    const label = `la partida ${match.match_id} de ${player.name} (${formatDate(match.started_at)})`
+    await run(label, async () => {
+      const report = await analyzeCommunityMatch(match.match_id, player.profile_id)
+      // En partidas recientes la replay guarda la ubicación base (por ejemplo "Arena") y el
+      // servidor del juego el mapa exacto que se jugó ("Arabian Desert"): se muestra el exacto.
+      if (match.map) report.match.map = match.map
+      return report
+    })
+    setAnalyzingMatchId(null)
   }
 
   return (
@@ -99,11 +126,26 @@ export default function App() {
           <CardHeader>
             <CardTitle>Analizar una partida</CardTitle>
             <CardDescription>
-              Las replays se guardan al terminar cada partida. Todo el análisis ocurre en tu computadora.
+              Subí una replay o buscá las partidas recientes de un jugador. El análisis ocurre en tu computadora.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ReplayDrop disabled={status !== 'ready' || busy} busy={busy} onFile={(file) => void handleFile(file)} />
+            <Tabs defaultValue="file">
+              <TabsList>
+                <TabsTrigger value="file">Subir replay</TabsTrigger>
+                <TabsTrigger value="search">Buscar partidas</TabsTrigger>
+              </TabsList>
+              <TabsContent value="file" className="pt-3">
+                <ReplayDrop disabled={status !== 'ready' || busy} busy={busy && analyzingMatchId === null} onFile={handleFile} />
+              </TabsContent>
+              <TabsContent value="search" className="pt-3">
+                <MatchSearch
+                  disabled={status !== 'ready'}
+                  analyzingMatchId={analyzingMatchId}
+                  onAnalyze={(match, player) => void handleCommunityMatch(match, player)}
+                />
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
 

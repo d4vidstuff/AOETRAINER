@@ -20,6 +20,8 @@ export interface PlayerReport {
   team: number[]
   winner: boolean | null
   eapm: number | null
+  is_ai: boolean | null
+  profile_id: number | null
   is_perspective: boolean
   ages: Record<AgeKey, AgeTimes>
   villagers_queued_total: number | null
@@ -41,6 +43,7 @@ export interface MatchReport {
     duration_s: number
     game_type: string
     difficulty: string | null
+    has_ai: boolean
     speed: string
     rated: boolean | null
     completed: boolean
@@ -50,6 +53,7 @@ export interface MatchReport {
     build_version: number | null
     played_at: string | null
     perspective_number: number | null
+    parser: 'aoe2rec' | 'mgz'
   }
   players: PlayerReport[]
   insights: Insight[]

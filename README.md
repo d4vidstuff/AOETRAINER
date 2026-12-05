@@ -4,14 +4,14 @@ Asistente personal para **Age of Empires II: Definitive Edition** (versión Xbox
 
 Dos productos sobre un mismo núcleo:
 
-1. **Análisis post-partida:** lee una replay `.aoe2record` y muestra tiempos de cada edad, aldeanos encolados, tecnologías de economía y observaciones.
+1. **Análisis post-partida:** lee una replay `.aoe2record` (subida o descargada con el buscador de partidas) y muestra tiempos de cada edad, aldeanos encolados, tecnologías de economía y observaciones.
 2. **Overlay en vivo** (fase 2, pendiente): ventana transparente sobre el juego que lee el HUD por captura de pantalla.
 
 Más adelante, un **coach conversacional** (Claude con *tool use*) que consulta el núcleo en lugar de calcular por su cuenta.
 
 ## Estado
 
-Primer intento de la fase 1: la app de escritorio ya analiza replays. [Última release](https://github.com/d4vidstuff/AOETRAINER/releases/latest).
+Fase 1 en curso: la app analiza replays propias o de cualquier jugador con partidas online recientes. [Última release](https://github.com/d4vidstuff/AOETRAINER/releases/latest).
 
 - [Plan de ingeniería](docs/plan-de-ingenieria.md)
 - [Decisiones y supuestos](docs/decisiones.md)
@@ -30,7 +30,7 @@ La versión de cada release es `MAYOR.MENOR` de `app/src-tauri/tauri.conf.json` 
 ## Estructura
 
 ```
-core/   Núcleo en Python: parser de replays (mgz), métricas y API local (FastAPI)
+core/   Núcleo en Python: parsers de replays, métricas, buscador y API local (FastAPI)
 app/    App de escritorio: Tauri 2 + React + Tailwind + shadcn/ui
 docs/   Plan y decisiones
 ```
@@ -58,14 +58,29 @@ cd core && python scripts/build_sidecar.py         # genera app/src-tauri/binari
 cd ../app && npx tauri dev                         # o: npx tauri build
 ```
 
+## Buscador de partidas
+
+En la pestaña **Buscar partidas** se escribe el nombre exacto de un jugador (con mayúsculas) o su ID de perfil. La app lista sus partidas online recientes y, si el servidor del juego guardó la replay, la descarga y la analiza desde el punto de vista de ese jugador.
+
+- Usa la API comunitaria del juego (World's Edge Link), documentada por la comunidad en [LibreMatch](https://librematch.github.io/wiki/). No es una API oficial; todo el acceso está en `core/src/aoetrainer_core/community.py` para poder cambiarla si deja de funcionar.
+- Las replays descargadas se guardan en `%LOCALAPPDATA%\AOETRAINER\replays` para no bajarlas dos veces.
+- La duración de la lista es tiempo real; la del informe es tiempo de juego (a velocidad normal corre más rápido).
+
 ## Qué mide y qué no
 
 Una replay guarda los comandos de cada jugador, no el estado del juego:
 
-- **Llegada a cada edad:** exacta; la anuncia el juego.
+- **Llegada a cada edad:** exacta; sale de los avisos del juego. Se reconocen los idiomas principales del juego (español, inglés, portugués, chino, turco, entre otros); si la partida está en otro, la app lo avisa.
 - **Clic de investigación:** el momento del comando. Si se canceló, la replay no lo distingue.
 - **Aldeanos encolados:** cota superior de los producidos; no descuenta cancelaciones ni colas frenadas por falta de casas o recursos.
-- **Versiones del juego 37 a 64:** el parser no decodifica parte de los comandos. La app lo avisa y oculta las métricas de aldeanos. Las versiones 66.x funcionan completas.
+
+### Versiones del juego
+
+| Versión de la replay | Parser | Resultado |
+| --- | --- | --- |
+| 62 en adelante (incluida la actual, 68.9) | [aoe2rec](https://github.com/aoe2ct/aoe2rec) | Completo |
+| 37 a 61 | [mgz](https://github.com/happyleavesaoc/aoc-mgz) | Edades exactas; sin datos de aldeanos (la app lo avisa) |
+| 13.34 a 26 | mgz | Completo |
 
 ## Principios
 
@@ -76,5 +91,8 @@ Una replay guarda los comandos de cada jugador, no el estado del juego:
 
 ## Créditos
 
-- [aoc-mgz](https://github.com/happyleavesaoc/aoc-mgz) (MIT): parser de replays. Las replays de prueba en `core/tests/fixtures` vienen de ese repositorio; ver [NOTICE](core/tests/fixtures/NOTICE.md).
+- [aoe2rec](https://github.com/aoe2ct/aoe2rec) (MIT): parser de replays de versiones recientes.
+- [aoc-mgz](https://github.com/happyleavesaoc/aoc-mgz) (MIT): parser de replays de versiones anteriores y textos de los avisos de edad en cada idioma.
+- [aoc-reference-data](https://github.com/SiegeEngineers/aoc-reference-data): nombres de civilizaciones, tecnologías y mapas.
+- Replays de prueba: ver [NOTICE](core/tests/fixtures/NOTICE.md).
 - [shadcn/ui](https://ui.shadcn.com) (MIT): componentes de la interfaz.

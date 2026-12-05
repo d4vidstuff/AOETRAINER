@@ -11,5 +11,10 @@ def complete_replay() -> Path:
 
 
 @pytest.fixture(scope="session")
+def current_replay() -> Path:
+    return FIXTURES / "de-68.9.aoe2record"
+
+
+@pytest.fixture(scope="session")
 def incomplete_replay() -> Path:
-    return FIXTURES / "de-62.0.aoe2record"
+    return FIXTURES / "de-61.5.aoe2record"

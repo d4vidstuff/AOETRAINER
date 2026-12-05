@@ -9,8 +9,10 @@ from aoetrainer_core.analysis import (
     _Event,
     analyze_bytes,
     analyze_file,
+    build_report,
     format_clock,
 )
+from aoetrainer_core.parsing import _age_from_system_message, parse_with_aoe2rec, parse_with_mgz
 
 
 @pytest.fixture(scope="module")
@@ -34,6 +36,9 @@ def test_match_metadata(report):
     assert match["save_version"] == pytest.approx(66.6)
     assert match["perspective_number"] == 2
     assert match["completed"] is True
+    assert match["parser"] == "aoe2rec"
+    assert match["has_ai"] is False and match["difficulty"] is None
+    assert match["played_at"] == "2025-10-14T17:31:55+00:00"
     assert 36 * 60 < match["duration_s"] < 38 * 60
 
 
@@ -97,6 +102,8 @@ def test_report_is_json_serializable(report):
 
 
 def test_incomplete_replay_hides_villager_metrics(incomplete_report):
+    # La versión 61.5 no la lee aoe2rec: entra por mgz, que no decodifica las colas.
+    assert incomplete_report["match"]["parser"] == "mgz"
     quality = incomplete_report["data_quality"]
     assert quality["commands_complete"] is False
     assert quality["undecoded_commands"] > 0
@@ -132,3 +139,55 @@ def test_cumulative_by_minute_boundaries():
     events = [_Event(0.5), _Event(60.0, 2), _Event(60.1), _Event(179.0, 5)]
     assert _cumulative_by_minute(events, 150) == [3, 4, 9]
     assert _cumulative_by_minute([], 0) == [0]
+
+
+def test_current_game_version(current_replay):
+    report = analyze_file(str(current_replay))
+    assert report["match"]["save_version"] == pytest.approx(68.9)
+    assert report["match"]["parser"] == "aoe2rec"
+    assert report["data_quality"]["commands_complete"] is True
+    p1, p2 = by_number(report, 1), by_number(report, 2)
+    assert (p1["civilization"], p2["civilization"]) == ("Lithuanians", "Spanish")
+    assert p1["is_perspective"] and p1["winner"] is True and p2["winner"] is False
+    assert p1["ages"]["feudal"] == {"clicked_s": pytest.approx(490.175), "reached_s": pytest.approx(642.197)}
+    assert p2["ages"]["castle"]["reached_s"] == pytest.approx(1108.975)
+    assert p1["villagers_queued_before_feudal_click"] == 26
+    assert "Llegaste a Feudal a las 10:42, 2:11 antes que M@ltek." in [i["text"] for i in report["insights"]]
+
+
+def test_parsers_agree_on_shared_version(complete_replay):
+    data = complete_replay.read_bytes()
+    from_aoe2rec = build_report(parse_with_aoe2rec(data))
+    from_mgz = build_report(parse_with_mgz(data))
+    for a, m in zip(from_aoe2rec["players"], from_mgz["players"]):
+        for key in ("name", "civilization", "color", "team", "winner", "eapm", "ages",
+                    "villagers_queued_total", "villagers_queued_by_minute", "eco_techs"):
+            assert a[key] == m[key], key
+
+
+def _chat(number, message, agp=None):
+    return {"player": number, "message": message, "messageAGP": f"@#{number}{message}" if agp is None else agp}
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (_chat(2, "<player_id,2,0> advanced to the Feudal Age."), "feudal"),
+        (_chat(1, "<player_id,1,0> avanzó a la Edad de los Castillos."), "castle"),
+        (_chat(2, "<player_id,2,1>, yeni bir çağa ulaştı: İmparatorluk Çağı."), "imperial"),
+        (_chat(2, "Mars_zZ 升级至封建时代。"), "feudal"),
+        # Un jugador que escribe el texto en el chat no cuenta como avance de edad.
+        (_chat(1, "Original AI advanced to the Imperial Age.", agp=""), None),
+        (_chat(1, "Feudal Age!", agp="@#12 Pepe: Feudal Age!"), None),
+        (_chat(1, "<player_id,1,0> gg"), None),
+    ],
+)
+def test_age_from_system_message(payload, expected):
+    assert _age_from_system_message(payload, payload["player"]) == expected
+
+
+def test_warns_when_age_messages_are_not_recognized(complete_replay):
+    match = parse_with_aoe2rec(complete_replay.read_bytes())
+    match.uptimes = []
+    report = build_report(match)
+    assert any("idioma" in w for w in report["data_quality"]["warnings"])

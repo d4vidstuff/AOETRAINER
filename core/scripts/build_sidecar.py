@@ -54,6 +54,12 @@ def main() -> None:
         "aocref",
         "--collect-data",
         "aocref",
+        # Los parsers se importan dentro de funciones; se declaran para no depender
+        # del análisis estático.
+        "--hidden-import",
+        "aoe2rec_py",
+        "--hidden-import",
+        "mgz.common.chat",
         # uvicorn importa sus implementaciones por nombre en tiempo de ejecución.
         "--collect-submodules",
         "uvicorn",

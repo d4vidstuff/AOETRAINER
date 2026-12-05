@@ -11,24 +11,33 @@ Una replay guarda los comandos de cada jugador, no el estado del juego. Por eso:
 
 from __future__ import annotations
 
-import io
 import math
 from dataclasses import dataclass
-from datetime import timedelta
-from typing import Any, BinaryIO
+from typing import Any
 
-from mgz.fast import Action, Age
-from mgz.model import parse_match
-from mgz.util import Version
+from .parsing import (
+    ParsedMatch,
+    ReplayError,
+    ReplayParseError,
+    UnsupportedReplayError,
+    parse_replay,
+)
+
+__all__ = [
+    "ReplayError",
+    "ReplayParseError",
+    "UnsupportedReplayError",
+    "analyze_bytes",
+    "analyze_file",
+    "build_report",
+    "build_insights",
+    "format_clock",
+]
 
 SCHEMA_VERSION = 1
 
-AGES: dict[str, tuple[str, Age]] = {
-    "feudal": ("Feudal Age", Age.FEUDAL_AGE),
-    "castle": ("Castle Age", Age.CASTLE_AGE),
-    "imperial": ("Imperial Age", Age.IMPERIAL_AGE),
-}
-
+AGE_KEYS = ("feudal", "castle", "imperial")
+AGE_RESEARCH = {"Feudal Age": "feudal", "Castle Age": "castle", "Imperial Age": "imperial"}
 AGE_LABELS = {"feudal": "Feudal", "castle": "Castillos", "imperial": "Imperial"}
 
 ECO_TECHS = (
@@ -48,26 +57,10 @@ ECO_TECHS = (
 )
 
 
-class ReplayError(Exception):
-    """La replay no se pudo analizar."""
-
-
-class UnsupportedReplayError(ReplayError):
-    """La replay no es de Age of Empires II: Definitive Edition."""
-
-
-class ReplayParseError(ReplayError):
-    """El parser no pudo leer la replay."""
-
-
 @dataclass(frozen=True)
 class _Event:
     seconds: float
     amount: int = 1
-
-
-def _seconds(value: timedelta) -> float:
-    return round(value.total_seconds(), 3)
 
 
 def format_clock(seconds: float) -> str:
@@ -80,32 +73,15 @@ def format_clock(seconds: float) -> str:
     return f"{minutes}:{secs:02d}"
 
 
-def _parse(handle: BinaryIO):
-    try:
-        match = parse_match(handle)
-    except Exception as exc:  # el parser lanza tipos variados según el fallo
-        raise ReplayParseError(
-            "El archivo no es una replay válida de Age of Empires II: DE o está dañado. "
-            f"Detalle técnico: {exc}"
-        ) from exc
-    if match.version is not Version.DE:
-        raise UnsupportedReplayError(
-            "La replay no es de Age of Empires II: Definitive Edition."
-        )
-    return match
-
-
 def analyze_bytes(data: bytes) -> dict[str, Any]:
     """Analiza una replay a partir de su contenido."""
-    if not data:
-        raise ReplayParseError("El archivo está vacío.")
-    return _build_report(_parse(io.BytesIO(data)))
+    return build_report(parse_replay(data))
 
 
 def analyze_file(path: str) -> dict[str, Any]:
     """Analiza una replay a partir de su ruta."""
     with open(path, "rb") as handle:
-        return _build_report(_parse(handle))
+        return analyze_bytes(handle.read())
 
 
 def _cumulative_by_minute(events: list[_Event], duration_s: float) -> list[int]:
@@ -123,40 +99,32 @@ def _cumulative_by_minute(events: list[_Event], duration_s: float) -> list[int]:
     return series
 
 
-def _build_report(match) -> dict[str, Any]:
-    offset = match.restored_at or timedelta(0)
-    duration_s = _seconds(match.duration)
-    perspective = match.file.perspective.number if match.file.perspective else None
-    undecoded = sum(1 for action in match.actions if action.type is Action.ERROR)
-    commands_complete = undecoded == 0
+def build_report(match: ParsedMatch) -> dict[str, Any]:
+    numbers = {p.number for p in match.players}
+    commands_complete = match.undecoded_commands == 0
+    completed = bool(match.resigned)
 
-    clicks: dict[int, dict[str, float]] = {p.number: {} for p in match.players}
-    eco: dict[int, dict[str, float]] = {p.number: {} for p in match.players}
-    villagers: dict[int, list[_Event]] = {p.number: [] for p in match.players}
-    age_research = {name: key for key, (name, _) in AGES.items()}
-
-    for item in match.inputs:
-        if item.player is None or item.player.number not in clicks:
+    clicks: dict[int, dict[str, float]] = {n: {} for n in numbers}
+    eco: dict[int, dict[str, float]] = {n: {} for n in numbers}
+    for number, seconds, name in sorted(match.research, key=lambda r: r[1]):
+        if number not in numbers:
             continue
-        number = item.player.number
-        seconds = _seconds(item.timestamp + offset)
-        if item.type == "Research" and item.param:
-            if item.param in age_research:
-                clicks[number].setdefault(age_research[item.param], seconds)
-            elif item.param in ECO_TECHS:
-                eco[number].setdefault(item.param, seconds)
-        elif item.type == "Queue" and item.param == "Villager":
-            amount = item.payload.get("amount") or 1
-            villagers[number].append(_Event(seconds, int(amount)))
+        if name in AGE_RESEARCH:
+            clicks[number].setdefault(AGE_RESEARCH[name], round(seconds, 3))
+        elif name in ECO_TECHS:
+            eco[number].setdefault(name, round(seconds, 3))
 
-    reached: dict[int, dict[str, float]] = {p.number: {} for p in match.players}
-    age_keys = {age: key for key, (_, age) in AGES.items()}
-    for uptime in match.uptimes:
-        if uptime.player is None or uptime.age not in age_keys:
-            continue
-        reached.setdefault(uptime.player.number, {}).setdefault(
-            age_keys[uptime.age], _seconds(uptime.timestamp)
-        )
+    villagers: dict[int, list[_Event]] = {n: [] for n in numbers}
+    for number, seconds, amount in match.villager_queues:
+        if number in numbers:
+            villagers[number].append(_Event(seconds, amount))
+
+    reached: dict[int, dict[str, float]] = {n: {} for n in numbers}
+    for number, seconds, age in sorted(match.uptimes, key=lambda u: u[1]):
+        if number in numbers:
+            reached[number].setdefault(age, round(seconds, 3))
+
+    losing_teams = {tuple(p.team) for p in match.players if p.number in match.resigned}
 
     players = []
     for player in sorted(match.players, key=lambda p: p.number):
@@ -169,16 +137,18 @@ def _build_report(match) -> dict[str, Any]:
                 "name": player.name,
                 "civilization": player.civilization,
                 "color": player.color,
-                "team": sorted(q.number for q in (player.team or [player])),
-                "winner": bool(player.winner) if match.completed else None,
+                "team": player.team,
+                "winner": (tuple(player.team) not in losing_teams) if completed else None,
                 "eapm": player.eapm,
-                "is_perspective": number == perspective,
+                "is_ai": player.is_ai,
+                "profile_id": player.profile_id,
+                "is_perspective": number == match.perspective,
                 "ages": {
                     key: {
                         "clicked_s": clicks[number].get(key),
-                        "reached_s": reached.get(number, {}).get(key),
+                        "reached_s": reached[number].get(key),
                     }
-                    for key in AGES
+                    for key in AGE_KEYS
                 },
                 "villagers_queued_total": (
                     sum(e.amount for e in queued) if commands_complete else None
@@ -189,7 +159,7 @@ def _build_report(match) -> dict[str, Any]:
                     else None
                 ),
                 "villagers_queued_by_minute": (
-                    _cumulative_by_minute(queued, duration_s) if commands_complete else None
+                    _cumulative_by_minute(queued, match.duration_s) if commands_complete else None
                 ),
                 "eco_techs": [
                     {"name": name, "time_s": eco[number][name]}
@@ -200,34 +170,44 @@ def _build_report(match) -> dict[str, Any]:
         )
 
     warnings = []
+    if any(clicks.values()) and not match.uptimes:
+        warnings.append(
+            "No se pudo leer en qué momento cada jugador llegó a cada edad: los avisos de la "
+            "partida están en un idioma que la app todavía no reconoce. Los clics de "
+            "investigación y las colas sí están disponibles."
+        )
     if not commands_complete:
         warnings.append(
-            f"El parser no pudo decodificar {undecoded} comandos de esta versión del juego. "
-            "Los tiempos de llegada a cada edad son exactos, pero las colas de aldeanos "
+            f"El parser no pudo decodificar {match.undecoded_commands} comandos de esta versión "
+            "del juego. Los tiempos de llegada a cada edad son exactos, pero las colas de aldeanos "
             "no están disponibles y los clics de investigación pueden estar incompletos."
         )
 
+    has_ai = any(p.is_ai for p in match.players)
     report = {
         "schema_version": SCHEMA_VERSION,
         "match": {
-            "map": match.map.name,
-            "duration_s": duration_s,
-            "game_type": match.type,
-            "difficulty": match.difficulty,
+            "map": match.map,
+            "duration_s": match.duration_s,
+            "game_type": match.game_type,
+            # La dificultad solo tiene sentido si hay jugadores controlados por la IA.
+            "difficulty": match.difficulty if has_ai else None,
+            "has_ai": has_ai,
             "speed": match.speed,
             "rated": match.rated,
-            "completed": match.completed,
+            "completed": completed,
             "restored": match.restored,
             "game_version": match.game_version,
             "save_version": match.save_version,
             "build_version": match.build_version,
-            "played_at": match.timestamp.isoformat() if match.timestamp else None,
-            "perspective_number": perspective,
+            "played_at": match.played_at,
+            "perspective_number": match.perspective,
+            "parser": match.parser,
         },
         "players": players,
         "data_quality": {
             "commands_complete": commands_complete,
-            "undecoded_commands": undecoded,
+            "undecoded_commands": match.undecoded_commands,
             "warnings": warnings,
         },
     }
@@ -252,7 +232,7 @@ def build_insights(report: dict[str, Any]) -> list[dict[str, Any]]:
         def add(kind: str, text: str) -> None:
             insights.append({"player_number": number, "kind": kind, "text": text})
 
-        for key in AGES:
+        for key in AGE_KEYS:
             mine = player["ages"][key]["reached_s"]
             label = AGE_LABELS[key]
             rival_times = [

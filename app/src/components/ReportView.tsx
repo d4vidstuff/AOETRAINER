@@ -33,6 +33,7 @@ function PlayerName({ player }: { player: PlayerReport }) {
       />
       <span className="font-medium">{player.name}</span>
       {player.is_perspective ? <Badge variant="secondary">Vos</Badge> : null}
+      {player.is_ai ? <Badge variant="outline">IA</Badge> : null}
     </span>
   )
 }
@@ -48,9 +49,9 @@ function MatchSummary({ report }: { report: MatchReport }) {
     ['Mapa', match.map],
     ['Duración', formatClock(match.duration_s)],
     ['Tipo', match.game_type],
-    ['Dificultad', match.difficulty ?? '—'],
+    ...(match.has_ai ? ([['Dificultad de la IA', match.difficulty ?? '—']] as [string, string][]) : []),
     ['Fecha', formatDate(match.played_at)],
-    ['Versión de la replay', String(match.save_version)],
+    ['Versión del juego', String(match.save_version)],
   ]
   return (
     <Card>

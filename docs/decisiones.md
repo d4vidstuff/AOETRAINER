@@ -10,6 +10,10 @@
 | Modo de juego | Partidas contra IA y práctica | El overlay no entra en ranked, lo que reduce el riesgo de ventaja injusta |
 | Plataforma | Xbox / Microsoft Store en PC | La ruta de replays y el comportamiento del aviso de procesos que interfieren se validan en esa instalación, no en Steam |
 
+| Parser de replays | `aoe2rec` primero y `mgz` de respaldo | `mgz` 1.8.51 no lee la versión 68.9 del juego. `aoe2rec` sí, y además decodifica las colas que `mgz` pierde en 62 a 64. Los dos dan resultados idénticos en la 66.x |
+| Fuente de partidas de otros jugadores | API comunitaria (`getRecentMatchHistory`, `getReplayFiles`) | No es oficial: puede cambiar. Está aislada en `community.py` y probada en CI sin bloquear la release |
+| Videos de YouTube | No se analizan | Las replays dan datos exactos; bajar videos de terceros va contra las condiciones de YouTube |
+
 ## Abiertas
 
 1. ¿El coach responde en español, inglés o ambos? Afecta los nombres de unidades y tecnologías en la base de conocimiento.

@@ -65,7 +65,7 @@ Punto a validar en la fase 0: si el juego escribe la replay mientras la partida 
 
 | Capa | Elección | Por qué | Alternativa |
 | --- | --- | --- | --- |
-| Núcleo y análisis | Python 3.12 + `mgz` | Parser DE maduro y métricas con pandas/DuckDB | Rust + `aoe2rec` |
+| Núcleo y análisis | Python 3.12 + `aoe2rec-py`, con `mgz` de respaldo | `aoe2rec` lee la versión actual (68.9); `mgz` llega hasta la 66.6 y cubre las anteriores a la 62 | Un solo parser |
 | API local | FastAPI, empaquetada con PyInstaller como *sidecar* de Tauri | Contrato único entre overlay, análisis y coach; viaja dentro del instalador | Llamadas directas a librería |
 | Almacenamiento | SQLite + archivos Parquet | Cero administración | Postgres si se publica |
 | App de escritorio y overlay | Tauri 2 | Genera el `.exe` y el instalador de Windows; ventana transparente y *click-through*, bajo consumo | Electron |
@@ -108,7 +108,10 @@ Los umbrales son objetivos propuestos, a ajustar con los primeros resultados.
 - [ ] Juntar 30 replays propias de distintas civilizaciones y parches
 - [x] Estructura del repo: núcleo, API local e interfaz de escritorio
 - [x] Análisis de una replay con `mgz` a un informe JSON
+- [x] Buscador de partidas por jugador con descarga de replays
+- [x] Parser compatible con la versión actual del juego (68.9)
 - [ ] Volcar eventos a Parquet para comparar varias partidas
+- [ ] Curvas de referencia (edades y aldeanos por minuto) a partir de replays de buenos jugadores, para el criterio del overlay
 - [x] Primeras métricas: aldeanos encolados por minuto y tiempo de cada edad
 - [x] App de escritorio con Tauri + shadcn/ui y build del `.exe` en CI
 - [ ] Comparación contra una build order de referencia
