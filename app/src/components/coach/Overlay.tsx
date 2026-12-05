@@ -18,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Checkbox } from '@/components/ui/checkbox'
 import { buildById, GENERAL_CHECKLIST } from '@/coach/builds'
 import {
+  AlertDisplay,
   AlertScheduler,
   autoStep,
   StableValue,
@@ -32,7 +33,7 @@ import { attackAdvice } from '@/coach/counters'
 import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
 import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
 import { useLiveCoach } from '@/coach/liveCoach'
-import { fitOverlayWindow, hideOverlay, isDesktop, onClickThroughChange, onHotkey, setClickThrough } from '@/coach/native'
+import { fitOverlayWindow, hideOverlay, isDesktop, onClickThroughChange, onHotkey, setCaptureHidden, setClickThrough } from '@/coach/native'
 import { DEFAULT_PROGRESS, useOverlaySettings, useProgress, useSelection, type PanelKey } from '@/coach/store'
 import { personalize, strategiesFor } from '@/coach/strategies'
 import {
@@ -183,10 +184,8 @@ export function Overlay() {
   const tcTracker = useRef(new TcIdleTracker())
   const villagersRead = useRef(new StableValue())
   const [tcIdleSeconds, setTcIdleSeconds] = useState<number | null>(null)
-  const alerts: Alert[] = useMemo(
-    () => evaluateAlerts(hud, { step, age, enabled: settings.alerts, tcIdleSeconds }),
-    [hud, step, age, settings.alerts, tcIdleSeconds],
-  )
+  const display = useRef(new AlertDisplay())
+  const [alerts, setAlerts] = useState<Alert[]>([])
 
   useEffect(() => {
     if (!hud) return
@@ -218,6 +217,10 @@ export function Overlay() {
     const idleFor = tcTracker.current.update(hud)
     setTcIdleSeconds(idleFor)
     const active = evaluateAlerts(hud, { step: currentStep, age: currentAge, enabled: config.alerts, tcIdleSeconds: idleFor })
+    const shown = display.current.update(active, nowMs)
+    setAlerts((prev) =>
+      prev.length === shown.length && prev.every((a, i) => a.key === shown[i].key && a.text === shown[i].text) ? prev : shown,
+    )
     const due = scheduler.current.update(active, nowMs)
     if (config.voice) due.forEach((alert) => say(config.voiceName, alert.clip, alert.speech))
   }, [hud, setProgress, setSettings])
@@ -260,17 +263,38 @@ export function Overlay() {
 
   useEffect(() => onClickThroughChange(setGhost), [])
 
+  // Que el overlay no salga en la captura que lee la barra del juego (si no, la tapa).
+  useEffect(() => {
+    void setCaptureHidden(settings.hideFromCapture).catch(() => undefined)
+  }, [settings.hideFromCapture])
+
   // La ventana se ajusta al contenido (incluido el zoom).
   const rootRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const element = rootRef.current
     if (!element) return
+    // Crece enseguida, pero se achica recién si el contenido queda más chico un rato: así un
+    // aviso que aparece y se va no hace saltar la ventana.
+    let height = 0
+    let shrink: number | undefined
+    const fit = (width: number, next: number) => {
+      height = next
+      void fitOverlayWindow(width, next)
+    }
     const observer = new ResizeObserver(() => {
       const rect = element.getBoundingClientRect()
-      void fitOverlayWindow(rect.width, rect.height)
+      window.clearTimeout(shrink)
+      if (rect.height >= height) fit(rect.width, rect.height)
+      else shrink = window.setTimeout(() => {
+        const latest = element.getBoundingClientRect()
+        fit(latest.width, latest.height)
+      }, 1_500)
     })
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(shrink)
+    }
   }, [])
 
   const background = `rgba(38, 27, 18, ${settings.opacity})`

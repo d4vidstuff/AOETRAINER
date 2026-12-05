@@ -120,6 +120,46 @@ fn apply_click_through(app: &AppHandle, enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Saca (o vuelve a poner) el overlay de las capturas de pantalla. Si no, cuando el overlay
+/// queda arriba de la barra del juego, la lectura captura el overlay en vez de los números.
+#[tauri::command]
+async fn set_overlay_capture_hidden(app: AppHandle, hidden: bool) -> Result<(), String> {
+    let Some(window) = app.get_webview_window(OVERLAY) else {
+        return Ok(());
+    };
+    #[cfg(windows)]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let target = window.clone();
+        window
+            .run_on_main_thread(move || {
+                use windows_sys::Win32::UI::WindowsAndMessaging::{
+                    SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+                };
+                let result = match target.hwnd() {
+                    Ok(hwnd) => {
+                        let affinity = if hidden { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+                        // Necesita Windows 10 2004 o más nuevo; si falla, el overlay sigue visible en las capturas.
+                        if unsafe { SetWindowDisplayAffinity(hwnd.0 as _, affinity) } != 0 {
+                            Ok(())
+                        } else {
+                            Err("Windows no permitió sacar el overlay de las capturas (hace falta Windows 10 2004 o más nuevo).".to_string())
+                        }
+                    }
+                    Err(e) => Err(e.to_string()),
+                };
+                let _ = tx.send(result);
+            })
+            .map_err(|e| e.to_string())?;
+        return rx.recv().map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, hidden);
+        Ok(())
+    }
+}
+
 #[tauri::command]
 async fn set_overlay_click_through(app: AppHandle, enabled: bool) -> Result<(), String> {
     apply_click_through(&app, enabled)
@@ -251,6 +291,7 @@ pub fn run() {
             open_overlay,
             hide_overlay,
             set_overlay_click_through,
+            set_overlay_capture_hidden,
             updater::check_update,
             updater::install_update
         ])

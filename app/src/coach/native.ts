@@ -33,6 +33,11 @@ export async function setClickThrough(enabled: boolean): Promise<void> {
   if (isTauri()) await invoke('set_overlay_click_through', { enabled })
 }
 
+/** Que el overlay no aparezca en las capturas (así no tapa la barra que lee el núcleo). */
+export async function setCaptureHidden(hidden: boolean): Promise<void> {
+  if (isTauri()) await invoke('set_overlay_capture_hidden', { hidden })
+}
+
 export async function openExternal(url: string): Promise<void> {
   if (isTauri()) {
     const { openUrl } = await import('@tauri-apps/plugin-opener')

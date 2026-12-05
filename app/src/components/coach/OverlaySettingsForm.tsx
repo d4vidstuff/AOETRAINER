@@ -84,6 +84,14 @@ export function ReadingSection(props: SectionProps & { detailed?: boolean }) {
         onChange={(checked) => set('readGame', checked)}
       />
       <ToggleRow
+        id="hide-capture"
+        label="Que el overlay no tape la lectura"
+        description={detailed ? 'El overlay no sale en las capturas de pantalla, así se lee la barra aunque esté encima. Tampoco aparece en tus capturas ni grabaciones.' : undefined}
+        checked={settings.hideFromCapture}
+        disabled={!settings.readGame}
+        onChange={(checked) => set('hideFromCapture', checked)}
+      />
+      <ToggleRow
         id="auto-advance"
         label="Avanzar la build según los aldeanos"
         description={detailed ? 'Se detiene en telar y subidas de edad para que las confirmes.' : undefined}

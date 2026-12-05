@@ -12,6 +12,10 @@ import {
   evaluateAlerts,
   StableValue,
   TcIdleTracker,
+  AlertDisplay,
+  ALERT_HIDE_MS,
+  holdHud,
+  HUD_HOLD_MS,
   tcIdleLimit,
   syncClock,
   type AlertContext,
@@ -286,5 +290,36 @@ describe('voces grabadas', () => {
                     ).forEach((alert) => clips.add(alert.clip))
     expect(clips.size).toBeGreaterThan(15)
     for (const clip of clips) expect(phrases, clip).toHaveProperty([clip])
+  })
+})
+
+describe('sin parpadeos', () => {
+  it('sostiene la última lectura buena unos segundos si la partida deja de verse', () => {
+    const good = hudState()
+    const lost = hudState({ status: 'no_game', message: 'No se ve una partida en pantalla.' })
+    let held = holdHud(null, good, 1_000)
+    expect(held.shown).toBe(good)
+    held = holdHud(held.last, lost, 2_000)
+    expect(held.shown?.status).toBe('reading')
+    // Sin reloj: no tiene que corregir el del overlay con un valor viejo.
+    expect(held.shown?.clock.source).toBeNull()
+    held = holdHud(held.last, lost, 1_000 + HUD_HOLD_MS + 1)
+    expect(held.shown?.status).toBe('no_game')
+    expect(held.last).toBeNull()
+  })
+
+  it('un aviso aparece si se sostiene y no desaparece por una lectura suelta', () => {
+    const display = new AlertDisplay()
+    const idle = evaluateAlerts(hudState({ idle: 1, has_idle: true }), context()).filter((a) => a.key === 'idle')
+    expect(display.update(idle, 0)).toEqual([])
+    expect(display.update([], 300)).toEqual([])
+    // Una lectura suelta no alcanza para mostrarlo.
+    expect(display.update(idle, 600)).toEqual([])
+    expect(display.update(idle, 1_700).map((a) => a.key)).toEqual(['idle'])
+    // Se va una lectura: sigue en pantalla.
+    expect(display.update([], 2_200).map((a) => a.key)).toEqual(['idle'])
+    expect(display.update(idle, 2_700).map((a) => a.key)).toEqual(['idle'])
+    // Recién después de ALERT_HIDE_MS sin estar activo se va.
+    expect(display.update([], 2_700 + ALERT_HIDE_MS + 1)).toEqual([])
   })
 })

@@ -62,9 +62,31 @@ export async function fetchHud(speedHint: number | null): Promise<HudState | nul
   }
 }
 
+// Si la partida deja de verse un momento (una lectura fallida, algo que pasa por encima de la
+// barra), se sigue mostrando la última lectura buena este tiempo antes de darla por perdida.
+export const HUD_HOLD_MS = 3_000
+
+export interface HeldHud {
+  state: HudState
+  at: number
+}
+
+/**
+ * Lectura a mostrar: la nueva si se leyó la partida; si no, la última buena (sin reloj, para que
+ * no corrija el del overlay con un valor viejo) mientras no pasen `HUD_HOLD_MS`.
+ */
+export function holdHud(last: HeldHud | null, next: HudState | null, now: number): { shown: HudState | null; last: HeldHud | null } {
+  if (next?.status === 'reading') return { shown: next, last: { state: next, at: now } }
+  if (last && now - last.at < HUD_HOLD_MS) {
+    return { shown: { ...last.state, clock: { ...last.state.clock, source: null } }, last }
+  }
+  return { shown: next, last: null }
+}
+
 /** Consulta la lectura cada medio segundo mientras `enabled` sea verdadero. */
 export function useHud(enabled: boolean, speedHint: number | null, intervalMs = 500): HudState | null {
   const [state, setState] = useState<HudState | null>(null)
+  const held = useRef<HeldHud | null>(null)
   const hint = useRef(speedHint)
   useEffect(() => {
     hint.current = speedHint
@@ -77,7 +99,9 @@ export function useHud(enabled: boolean, speedHint: number | null, intervalMs = 
     const tick = async () => {
       const next = await fetchHud(hint.current)
       if (cancelled) return
-      setState(next)
+      const { shown, last } = holdHud(held.current, next, Date.now())
+      held.current = last
+      setState(shown)
       timer = window.setTimeout(() => void tick(), intervalMs)
     }
     void tick()
@@ -244,6 +268,35 @@ export const ALERT_COOLDOWN_MS: Record<AlertKey, number> = {
   floating: 45_000,
   ageUp: 30_000,
 }
+// Un aviso aparece en pantalla después de estar activo este tiempo, y se va recién cuando
+// deja de estarlo este otro: así una lectura suelta no lo hace parpadear.
+export const ALERT_SHOW_MS = 1_000
+export const ALERT_HIDE_MS = 4_000
+
+/** Avisos a mostrar, con un poco de memoria para que no aparezcan y desaparezcan solos. */
+export class AlertDisplay {
+  private since = new Map<AlertKey, number>()
+  private lastActive = new Map<AlertKey, { alert: Alert; at: number }>()
+
+  update(alerts: Alert[], now: number): Alert[] {
+    const active = new Set(alerts.map((a) => a.key))
+    for (const key of [...this.since.keys()]) if (!active.has(key)) this.since.delete(key)
+    for (const alert of alerts) {
+      if (!this.since.has(alert.key)) this.since.set(alert.key, now)
+      if (now - (this.since.get(alert.key) as number) >= ALERT_SHOW_MS || this.lastActive.has(alert.key)) {
+        this.lastActive.set(alert.key, { alert, at: now })
+      }
+    }
+    const shown: Alert[] = []
+    for (const [key, entry] of [...this.lastActive.entries()]) {
+      if (now - entry.at > ALERT_HIDE_MS) this.lastActive.delete(key)
+      else shown.push(entry.alert)
+    }
+    const order: AlertKey[] = ['house', 'tcIdle', 'idle', 'floating', 'ageUp']
+    return shown.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
+  }
+}
+
 // Un aviso tiene que mantenerse este tiempo antes de hablar (evita lecturas sueltas).
 export const ALERT_CONFIRM_MS = 1_500
 

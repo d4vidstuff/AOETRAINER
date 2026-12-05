@@ -34,7 +34,7 @@ La ventana principal tiene un menú lateral con iconos del juego:
 - **Análisis:** *Analizar replay*, *Buscar partidas* e *Historial* (las últimas 30 partidas analizadas quedan guardadas en la computadora).
 - **Configuración:** velocidad, voz, tu cuenta y tu país, actualizaciones, datos guardados y créditos.
 
-En el overlay, cada panel se pliega tocando su título y el alto nunca pasa el de la pantalla.
+En el overlay, cada panel se pliega tocando su título y el alto nunca pasa el de la pantalla. El overlay no sale en las capturas de pantalla (opción *Que el overlay no tape la lectura*, prendida de fábrica): así, aunque quede encima de la barra del juego, la lectura ve los números. Tampoco aparece en tus capturas ni grabaciones; si lo querés ver ahí, apagala y dejá el overlay lejos de la barra. Si la partida deja de verse un momento, sigue mostrando la última lectura 3 segundos, y los avisos aparecen después de 1 segundo activos y se van recién 4 segundos después, para que no parpadeen.
 
 ### Lectura de la partida
 
