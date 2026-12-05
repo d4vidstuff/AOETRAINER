@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aoetrainer-core"
+version = "0.1.0"
+description = "Núcleo de AOETRAINER: análisis de replays de Age of Empires II DE y API local"
+requires-python = ">=3.12"
+dependencies = [
+    "mgz==1.8.51",
+    "fastapi==0.165.1",
+    "uvicorn==0.55.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "pyinstaller==6.22.3",
+]
+
+[project.scripts]
+aoetrainer-core = "aoetrainer_core.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # Advertencias de sintaxis de la dependencia construct, ajenas al proyecto.
+    "ignore::SyntaxWarning",
+    "ignore::DeprecationWarning:construct.*",
+]

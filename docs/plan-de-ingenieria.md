@@ -66,13 +66,15 @@ Punto a validar en la fase 0: si el juego escribe la replay mientras la partida 
 | Capa | Elección | Por qué | Alternativa |
 | --- | --- | --- | --- |
 | Núcleo y análisis | Python 3.12 + `mgz` | Parser DE maduro y métricas con pandas/DuckDB | Rust + `aoe2rec` |
-| API local | FastAPI | Contrato único entre overlay, análisis y coach | Llamadas directas a librería |
+| API local | FastAPI, empaquetada con PyInstaller como *sidecar* de Tauri | Contrato único entre overlay, análisis y coach; viaja dentro del instalador | Llamadas directas a librería |
 | Almacenamiento | SQLite + archivos Parquet | Cero administración | Postgres si se publica |
-| Overlay | Tauri (Rust + UI web) | Ventana transparente y *click-through*, bajo consumo | Electron |
+| App de escritorio y overlay | Tauri 2 | Genera el `.exe` y el instalador de Windows; ventana transparente y *click-through*, bajo consumo | Electron |
+| Interfaz | React + Vite + Tailwind + shadcn/ui | Componentes accesibles copiados al proyecto | Componentes propios |
 | Captura de pantalla | Windows Graphics Capture API | No inyecta en el proceso del juego | DXGI Desktop Duplication |
 | Lectura del HUD | Template matching + OCR (PaddleOCR o Tesseract) | Los contadores e íconos del HUD son repetibles | Modelo de visión pequeño |
 | Coach conversacional | API de Claude con *tool use* sobre el núcleo | Explica y responde; no calcula | Modelo local |
 | Base de conocimiento | YAML versionado en Git | Revisable, con fuente y versión de parche | Base de datos |
+| Build del `.exe` | GitHub Actions en Windows | El instalador se compila y prueba en cada cambio | Build manual local |
 
 ## Roadmap por fases
 
@@ -104,9 +106,12 @@ Los umbrales son objetivos propuestos, a ajustar con los primeros resultados.
 ## Backlog inicial
 
 - [ ] Juntar 30 replays propias de distintas civilizaciones y parches
-- [ ] Estructura del repo: núcleo, API local y base de conocimiento
-- [ ] Script que parsea una replay con `mgz` y vuelca eventos a Parquet
-- [ ] Primeras métricas: aldeanos por minuto y tiempo de cada edad
+- [x] Estructura del repo: núcleo, API local e interfaz de escritorio
+- [x] Análisis de una replay con `mgz` a un informe JSON
+- [ ] Volcar eventos a Parquet para comparar varias partidas
+- [x] Primeras métricas: aldeanos encolados por minuto y tiempo de cada edad
+- [x] App de escritorio con Tauri + shadcn/ui y build del `.exe` en CI
+- [ ] Comparación contra una build order de referencia
 - [ ] Formato YAML de build orders y 3 builds de referencia
 - [ ] Spike de 1 semana: lectura del HUD por captura de pantalla en 1080p
 - [ ] Spike de 2 días: comprobar si el juego escribe la replay durante la partida
