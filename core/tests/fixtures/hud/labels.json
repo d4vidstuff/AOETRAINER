@@ -1,0 +1,44 @@
+{
+  "hud-1.png": {
+    "wood": "200",
+    "gold": "100",
+    "stone": "200",
+    "population": "4/5",
+    "wood_villagers": "0",
+    "food_villagers": "3",
+    "gold_villagers": "0",
+    "stone_villagers": "0",
+    "villagers": "3",
+    "idle": "0",
+    "food": "260",
+    "clock": "00:02:03"
+  },
+  "hud-2.png": {
+    "wood": "200",
+    "gold": "100",
+    "stone": "200",
+    "population": "4/5",
+    "wood_villagers": "0",
+    "food_villagers": "3",
+    "gold_villagers": "0",
+    "stone_villagers": "0",
+    "villagers": "3",
+    "idle": "0",
+    "food": "280",
+    "clock": "00:02:22"
+  },
+  "hud-3.png": {
+    "wood": "200",
+    "gold": "100",
+    "stone": "200",
+    "population": "4/5",
+    "wood_villagers": "0",
+    "food_villagers": "3",
+    "gold_villagers": "0",
+    "stone_villagers": "0",
+    "villagers": "3",
+    "idle": "0",
+    "food": "280",
+    "clock": "00:02:33"
+  }
+}

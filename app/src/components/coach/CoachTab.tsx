@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { BuildStepsList } from './BuildParts'
 import { CivSelect } from './CivSelect'
 import { CivIcon, GameImage } from './GameIcon'
+import { HudTeach } from './HudTeach'
 import { OverlaySettingsForm } from './OverlaySettingsForm'
 
 function CivPicker({ selected, onSelect }: { selected: string | null; onSelect: (key: string) => void }) {
@@ -230,6 +231,7 @@ export function CoachTab() {
             </div>
           </CardContent>
         </Card>
+        {settings.readGame ? <HudTeach /> : null}
       </div>
 
       <div className="flex flex-col gap-4">

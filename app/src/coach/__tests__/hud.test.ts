@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest'
+
+import { buildById } from '../builds'
+import { civByKey } from '../gameData'
+import {
+  ALERT_CONFIRM_MS,
+  ALERT_COOLDOWN_MS,
+  AlertScheduler,
+  autoStep,
+  evaluateAlerts,
+  syncClock,
+  type AlertContext,
+  type HudState,
+} from '../hud'
+import { DEFAULT_SETTINGS, mergeDefaults } from '../store'
+import { gameSeconds, timeline, type ClockState } from '../timing'
+import { pickSpanishVoice } from '../voice'
+
+function hudState(overrides: Partial<HudState> = {}): HudState {
+  return {
+    status: 'reading',
+    message: null,
+    clock: { seconds: 123.5, text: '00:02:03', speed: 1.5, paused: false, source: 'read' },
+    resources: { wood: 200, food: 260, gold: 100, stone: 200 },
+    population: { current: 4, cap: 5 },
+    villagers: 3,
+    gatherers: { wood: 0, food: 3, gold: 0, stone: 0 },
+    idle: 0,
+    has_idle: false,
+    known_digits: { big: '/0124568', clock: '023', small: '03' },
+    learned_digits: '',
+    frame_age: 0.1,
+    ...overrides,
+  }
+}
+
+const ALL_ALERTS = { house: true, idle: true, floating: true, ageUp: true }
+const STOPPED: ClockState = { running: false, baseGameSeconds: 0, startedAt: null, speed: 1.7 }
+
+const civ = civByKey('britons')!
+const scouts = buildById('scouts')!
+const steps = timeline(scouts, civ.start_villagers)
+
+function context(overrides: Partial<AlertContext> = {}): AlertContext {
+  return { step: steps[0], age: 'dark', enabled: ALL_ALERTS, ...overrides }
+}
+
+describe('reloj del juego', () => {
+  it('arranca el reloj del overlay con la hora y la velocidad del juego', () => {
+    const synced = syncClock(STOPPED, hudState(), 10_000)!
+    expect(synced.running).toBe(true)
+    expect(synced.speed).toBe(1.5)
+    expect(gameSeconds(synced, 10_000)).toBeCloseTo(123.5)
+    expect(gameSeconds(synced, 12_000)).toBeCloseTo(126.5)
+  })
+
+  it('no reescribe el estado si ya coincide', () => {
+    const synced = syncClock(STOPPED, hudState(), 10_000)!
+    const later = hudState({ clock: { ...hudState().clock, seconds: 124.2 } })
+    expect(syncClock(synced, later, 10_500)).toBeNull()
+  })
+
+  it('pausa cuando el juego está en pausa', () => {
+    const running = syncClock(STOPPED, hudState(), 0)!
+    const paused = syncClock(running, hudState({ clock: { ...hudState().clock, paused: true } }), 100)!
+    expect(paused.running).toBe(false)
+    expect(gameSeconds(paused, 60_000)).toBeCloseTo(123.5)
+  })
+
+  it('sin lectura del reloj no toca nada', () => {
+    expect(syncClock(STOPPED, null, 0)).toBeNull()
+    expect(syncClock(STOPPED, hudState({ status: 'no_game' }), 0)).toBeNull()
+    expect(syncClock(STOPPED, hudState({ clock: { seconds: null, text: null, speed: null, paused: false, source: null } }), 0)).toBeNull()
+  })
+})
+
+describe('avisos', () => {
+  it('casa: cerca del tope y sin población', () => {
+    expect(evaluateAlerts(hudState({ population: { current: 4, cap: 5 } }), context()).map((a) => a.key)).toContain('house')
+    const blocked = evaluateAlerts(hudState({ population: { current: 5, cap: 5 } }), context()).find((a) => a.key === 'house')
+    expect(blocked?.level).toBe('danger')
+    expect(evaluateAlerts(hudState({ population: { current: 10, cap: 20 } }), context()).map((a) => a.key)).not.toContain('house')
+    expect(evaluateAlerts(hudState({ population: { current: 199, cap: 200 } }), context()).map((a) => a.key)).not.toContain('house')
+    expect(evaluateAlerts(hudState({ population: null }), context()).map((a) => a.key)).not.toContain('house')
+  })
+
+  it('aldeanos ociosos aunque no se sepa cuántos', () => {
+    const alerts = evaluateAlerts(hudState({ idle: null, has_idle: true }), context())
+    expect(alerts.find((a) => a.key === 'idle')?.text).toBe('Aldeano ocioso')
+    expect(evaluateAlerts(hudState({ idle: 3, has_idle: true }), context()).find((a) => a.key === 'idle')?.text).toBe('3 aldeanos ociosos')
+  })
+
+  it('subir de edad cuando alcanza la comida del paso actual', () => {
+    const feudalStep = steps.find((s) => s.tc === 'feudal_age')!
+    const ready = evaluateAlerts(hudState({ resources: { wood: 50, food: 520, gold: 0, stone: 0 } }), context({ step: feudalStep }))
+    expect(ready.map((a) => a.key)).toContain('ageUp')
+    // Juntar comida para subir no cuenta como recurso acumulado.
+    expect(ready.map((a) => a.key)).not.toContain('floating')
+    const notYet = evaluateAlerts(hudState({ resources: { wood: 50, food: 480, gold: 0, stone: 0 } }), context({ step: feudalStep }))
+    expect(notYet.map((a) => a.key)).not.toContain('ageUp')
+  })
+
+  it('castillos necesita también el oro', () => {
+    const castleStep = steps.find((s) => s.tc === 'castle_age')!
+    const noGold = hudState({ resources: { wood: 0, food: 900, gold: null, stone: 0 } })
+    expect(evaluateAlerts(noGold, context({ step: castleStep, age: 'feudal' })).map((a) => a.key)).not.toContain('ageUp')
+    const ready = hudState({ resources: { wood: 0, food: 900, gold: 250, stone: 0 } })
+    expect(evaluateAlerts(ready, context({ step: castleStep, age: 'feudal' })).map((a) => a.key)).toContain('ageUp')
+  })
+
+  it('recursos acumulados según la edad', () => {
+    const wood = hudState({ resources: { wood: 450, food: 100, gold: 0, stone: 0 } })
+    expect(evaluateAlerts(wood, context({ age: 'dark' })).find((a) => a.key === 'floating')?.text).toBe('Te sobra madera: gastalo')
+    expect(evaluateAlerts(wood, context({ age: 'feudal' })).map((a) => a.key)).not.toContain('floating')
+  })
+
+  it('respeta los avisos apagados, la pausa y la falta de lectura', () => {
+    const blocked = hudState({ population: { current: 5, cap: 5 }, has_idle: true })
+    expect(evaluateAlerts(blocked, context({ enabled: { ...ALL_ALERTS, house: false, idle: false } }))).toEqual([])
+    expect(evaluateAlerts(hudState({ clock: { ...hudState().clock, paused: true }, has_idle: true }), context())).toEqual([])
+    expect(evaluateAlerts(hudState({ status: 'no_game', has_idle: true }), context())).toEqual([])
+  })
+
+  it('habla después de confirmar el aviso y no lo repite enseguida', () => {
+    const scheduler = new AlertScheduler()
+    const idle = evaluateAlerts(hudState({ has_idle: true }), context({ enabled: { ...ALL_ALERTS, house: false } }))
+    expect(scheduler.update(idle, 0)).toEqual([])
+    expect(scheduler.update(idle, ALERT_CONFIRM_MS).map((a) => a.key)).toEqual(['idle'])
+    expect(scheduler.update(idle, ALERT_CONFIRM_MS + 1_000)).toEqual([])
+    expect(scheduler.update(idle, ALERT_CONFIRM_MS + ALERT_COOLDOWN_MS.idle).map((a) => a.key)).toEqual(['idle'])
+    // Si el aviso desaparece, hay que volver a confirmarlo.
+    expect(scheduler.update([], 100_000)).toEqual([])
+    expect(scheduler.update(idle, 100_500)).toEqual([])
+  })
+})
+
+describe('avance automático de la build', () => {
+  it('avanza con los aldeanos leídos y frena en los pasos del centro urbano', () => {
+    expect(autoStep(steps, 0, null)).toBe(0)
+    expect(autoStep(steps, 0, 5)).toBe(0)
+    const atSix = autoStep(steps, 0, 6)
+    expect(atSix).toBeGreaterThan(0)
+    const far = autoStep(steps, 0, 99)
+    expect(steps[far].tc).toBeDefined()
+    // Nunca retrocede.
+    expect(autoStep(steps, far, 3)).toBe(far)
+  })
+})
+
+describe('configuración guardada por versiones anteriores', () => {
+  it('completa las opciones nuevas, también dentro de los paneles', () => {
+    const old = { panels: { clock: false, build: true, coach: true, checklist: true, attack: true }, scale: 1.2, speed: 1.5 }
+    const merged = mergeDefaults(DEFAULT_SETTINGS as unknown as Record<string, unknown>, old) as unknown as typeof DEFAULT_SETTINGS
+    expect(merged.panels.clock).toBe(false)
+    expect(merged.panels.game).toBe(true)
+    expect(merged.readGame).toBe(true)
+    expect(merged.alerts.idle).toBe(true)
+    expect(merged.scale).toBe(1.2)
+  })
+})
+
+describe('voz', () => {
+  it('prefiere español latinoamericano', () => {
+    const voices = [
+      { lang: 'en-US', name: 'Zira' },
+      { lang: 'es-ES', name: 'Helena' },
+      { lang: 'es-MX', name: 'Sabina' },
+    ] as SpeechSynthesisVoice[]
+    expect(pickSpanishVoice(voices)?.name).toBe('Sabina')
+    expect(pickSpanishVoice([{ lang: 'en-US', name: 'Zira' }] as SpeechSynthesisVoice[])).toBeNull()
+  })
+})

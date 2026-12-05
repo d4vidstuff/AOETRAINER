@@ -11,7 +11,7 @@ Más adelante, un **coach conversacional** (Claude con *tool use*) que consulta 
 
 ## Estado
 
-Analiza replays y tiene el coach con overlay. El overlay todavía no lee la pantalla del juego: el reloj y los pasos se manejan con atajos de teclado. [Última release](https://github.com/d4vidstuff/AOETRAINER/releases/latest).
+Analiza replays y tiene el coach con overlay. El overlay lee la barra superior del juego (reloj, velocidad, recursos, población y aldeanos ociosos), avisa con voz y avanza la build según los aldeanos. [Última release](https://github.com/d4vidstuff/AOETRAINER/releases/latest).
 
 - [Plan de ingeniería](docs/plan-de-ingenieria.md)
 - [Decisiones y supuestos](docs/decisiones.md)
@@ -24,6 +24,14 @@ Cada push a `main` compila la app en GitHub Actions y publica una [release](http
 - **`AOETRAINER_<versión>_x64-portable.zip`:** versión sin instalar; descomprimí la carpeta completa y abrí `aoetrainer.exe`.
 
 Requiere Windows 10 u 11 con WebView2 (viene con Windows; el instalador lo descarga si falta). La versión instalada se ve junto al nombre de la app.
+
+### Lectura de la partida
+
+El núcleo captura la franja superior de la pantalla (1110 × 50 píxeles) cada medio segundo mientras el overlay está abierto y reconoce los números comparando su forma con plantillas. Requisitos: **1920 × 1080** y el juego en **Ventana sin bordes** (en Pantalla completa la captura sale negra; la app lo avisa).
+
+- **Reloj:** se sincroniza solo, detecta la velocidad y las pausas, y aprende los dígitos que todavía no conoce a partir de la hora que tiene que mostrar.
+- **Barra (recursos, población, aldeanos):** un número que no reconoce queda como "—", nunca se adivina. Esos números se guardan y en *Coach en vivo → Lectura de la partida* se le dice cuál es cada uno.
+- **Avisos** (cada uno se puede apagar, con o sin voz): casas, aldeanos ociosos, recursos acumulados y subir de edad.
 
 ### Actualizaciones
 

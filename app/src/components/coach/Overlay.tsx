@@ -14,6 +14,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import { Checkbox } from '@/components/ui/checkbox'
 import { buildById, GENERAL_CHECKLIST } from '@/coach/builds'
+import {
+  AlertScheduler,
+  autoStep,
+  evaluateAlerts,
+  hudClockAvailable,
+  RESOURCE_LABELS,
+  STATUS_LABELS,
+  syncClock,
+  useHud,
+  type Alert,
+  type HudState,
+  type ResourceKey,
+} from '@/coach/hud'
 import { attackAdvice } from '@/coach/counters'
 import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
 import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
@@ -29,9 +42,11 @@ import {
   setClock,
   setSpeed,
   startClock,
+  GAME_SPEEDS,
   tcEventSeconds,
   timeline,
 } from '@/coach/timing'
+import { speak } from '@/coach/voice'
 import { cn } from '@/lib/utils'
 
 import { ResourceSplit } from './BuildParts'
@@ -96,6 +111,7 @@ export function Overlay() {
   const [showSettings, setShowSettings] = useState(false)
   const [showSwitcher, setShowSwitcher] = useState(false)
   const [ghost, setGhost] = useState(false)
+  const hud = useHud(settings.readGame, settings.speed)
   const now = useNow(progress.clock.running)
 
   const civ = civByKey(selection.civ)
@@ -114,12 +130,55 @@ export function Overlay() {
     return () => document.documentElement.classList.remove('overlay-window')
   }, [])
 
-  // La velocidad del reloj sigue a la configuración.
+  const gameClock = hudClockAvailable(hud)
+
+  // La velocidad del reloj sigue a la configuración (si el reloj no viene del juego).
   useEffect(() => {
-    if (progress.clock.speed !== settings.speed) {
+    if (!gameClock && progress.clock.speed !== settings.speed) {
       setProgress((prev) => ({ ...prev, clock: setSpeed(prev.clock, settings.speed, Date.now()) }))
     }
-  }, [settings.speed, progress.clock.speed, setProgress])
+  }, [gameClock, settings.speed, progress.clock.speed, setProgress])
+
+  // Lectura del juego: reloj, velocidad, partida nueva, avance de la build y avisos.
+  const latest = useRef({ progress, steps, stepIndex, step, age, settings })
+  useEffect(() => {
+    latest.current = { progress, steps, stepIndex, step, age, settings }
+  })
+  const scheduler = useRef(new AlertScheduler())
+  const alerts: Alert[] = useMemo(
+    () => evaluateAlerts(hud, { step, age, enabled: settings.alerts }),
+    [hud, step, age, settings.alerts],
+  )
+
+  useEffect(() => {
+    if (!hud) return
+    const { progress: current, steps: allSteps, stepIndex: index, step: currentStep, age: currentAge, settings: config } = latest.current
+    const nowMs = Date.now()
+
+    if (hudClockAvailable(hud)) {
+      const hudSeconds = hud.clock.seconds as number
+      // El reloj del juego volvió a 0: empezó otra partida.
+      if (hudSeconds < 10 && gameSeconds(current.clock, nowMs) > 60) {
+        setProgress((prev) => ({ ...DEFAULT_PROGRESS, clock: resetClock(prev.clock) }))
+      }
+      const synced = syncClock(current.clock, hud, nowMs)
+      if (synced) setProgress((prev) => ({ ...prev, clock: synced }))
+      // Velocidad medida en el juego: queda también en la configuración.
+      const measured = hud.clock.speed
+      if (measured && measured !== config.speed && GAME_SPEEDS.some((s) => s.value === measured)) {
+        setSettings((prev) => ({ ...prev, speed: measured }))
+      }
+    }
+
+    if (config.autoAdvance && hud.status === 'reading') {
+      const target = autoStep(allSteps, index, hud.villagers)
+      if (target !== index) setProgress((prev) => ({ ...prev, step: target, ageOverride: null }))
+    }
+
+    const active = evaluateAlerts(hud, { step: currentStep, age: currentAge, enabled: config.alerts })
+    const due = scheduler.current.update(active, nowMs)
+    if (config.voice) due.forEach((alert) => speak(alert.speech))
+  }, [hud, setProgress, setSettings])
 
   const toggleClock = useCallback(() => {
     setProgress((prev) => ({
@@ -241,6 +300,25 @@ export function Overlay() {
           </div>
         ) : null}
 
+        {alerts.length > 0 ? (
+          <div className="flex flex-col gap-1">
+            {alerts.map((alert) => (
+              <div
+                key={alert.key}
+                role="status"
+                className={cn(
+                  'rounded-lg border px-2.5 py-1.5 text-sm font-semibold',
+                  alert.level === 'danger' && 'border-red-400/60 bg-red-600/80',
+                  alert.level === 'warning' && 'border-amber-300/60 bg-amber-600/80',
+                  alert.level === 'info' && 'border-sky-300/50 bg-sky-700/80',
+                )}
+              >
+                {alert.text}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         {showSwitcher || !civ || !build ? (
           <Panel title="Civilización y estrategia" background={background}>
             <div className="flex flex-col gap-2">
@@ -309,9 +387,24 @@ export function Overlay() {
                 </div>
               </div>
             ) : null}
-            {!progress.clock.running && seconds === 0 ? (
-              <p className="mt-1 text-[11px] text-white/60">Iniciá el reloj cuando empiece la partida (Ctrl+Alt+Espacio).</p>
+            {gameClock && hud ? (
+              <p className="mt-1 text-[11px] text-emerald-300/90">
+                {hud.clock.paused ? 'Partida en pausa' : 'Reloj del juego'}
+                {hud.clock.speed ? ` · ${GAME_SPEEDS.find((s) => s.value === hud.clock.speed)?.label ?? hud.clock.speed}` : ''}
+              </p>
+            ) : !progress.clock.running && seconds === 0 ? (
+              <p className="mt-1 text-[11px] text-white/60">
+                {settings.readGame
+                  ? 'El reloj arranca solo al leer el del juego. Si no lo lee, Ctrl+Alt+Espacio.'
+                  : 'Iniciá el reloj cuando empiece la partida (Ctrl+Alt+Espacio).'}
+              </p>
             ) : null}
+          </Panel>
+        ) : null}
+
+        {settings.panels.game && settings.readGame ? (
+          <Panel title="Partida" background={background}>
+            <GamePanel hud={hud} idealVillagers={idealVillagers} />
           </Panel>
         ) : null}
 
@@ -460,6 +553,64 @@ export function Overlay() {
           </Panel>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+const RESOURCE_STYLES: Record<ResourceKey, string> = {
+  food: 'bg-red-500/20 text-red-100',
+  wood: 'bg-amber-700/30 text-amber-100',
+  gold: 'bg-yellow-500/20 text-yellow-100',
+  stone: 'bg-slate-400/20 text-slate-100',
+}
+
+function GamePanel({ hud, idealVillagers }: { hud: HudState | null; idealVillagers: number | null }) {
+  if (!hud) return <p className="text-xs text-white/60">Conectando con el núcleo…</p>
+  if (hud.status !== 'reading') {
+    return (
+      <div className="text-xs">
+        <p className="font-medium text-white/90">{STATUS_LABELS[hud.status]}</p>
+        {hud.message ? <p className="mt-0.5 text-white/60">{hud.message}</p> : null}
+      </div>
+    )
+  }
+  const missing =
+    (Object.keys(RESOURCE_LABELS) as ResourceKey[]).some((key) => hud.resources[key] === null) ||
+    hud.population === null ||
+    hud.villagers === null
+  const diff = hud.villagers !== null && idealVillagers !== null ? hud.villagers - idealVillagers : null
+  return (
+    <div className="flex flex-col gap-1.5 text-xs">
+      <div className="grid grid-cols-4 gap-1">
+        {(['food', 'wood', 'gold', 'stone'] as ResourceKey[]).map((key) => (
+          <div key={key} className={cn('rounded px-1.5 py-1 text-center', RESOURCE_STYLES[key])}>
+            <div className="text-[10px] opacity-80">{RESOURCE_LABELS[key]}</div>
+            <div className="font-semibold tabular-nums">{hud.resources[key] ?? '—'}</div>
+            {hud.gatherers[key] !== null ? <div className="text-[10px] opacity-80 tabular-nums">{hud.gatherers[key]} ald.</div> : null}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <span>
+          Población <strong className="tabular-nums">{hud.population ? `${hud.population.current}/${hud.population.cap}` : '—'}</strong>
+        </span>
+        <span>
+          Aldeanos <strong className="tabular-nums">{hud.villagers ?? '—'}</strong>
+          {diff !== null ? (
+            <span className={cn('ml-1 tabular-nums', diff >= 0 ? 'text-emerald-300' : diff >= -2 ? 'text-amber-300' : 'text-red-300')}>
+              ({diff >= 0 ? `+${diff}` : diff} vs ideal)
+            </span>
+          ) : null}
+        </span>
+        <span className={hud.has_idle ? 'font-semibold text-amber-300' : 'text-white/70'}>
+          {hud.has_idle === null ? 'Ociosos —' : hud.has_idle ? 'Hay ociosos' : 'Sin ociosos'}
+        </span>
+      </div>
+      {missing ? (
+        <p className="text-[11px] text-white/50">
+          Algunos números todavía no los conoce (—). Enseñáselos en la app: Coach en vivo → Lectura de la partida.
+        </p>
+      ) : null}
     </div>
   )
 }

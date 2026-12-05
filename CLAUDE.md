@@ -18,6 +18,7 @@
 
 - `app/src/data/game-data.json` y los iconos de `app/public/game/` se generan con `python app/scripts/generate_game_data.py <clon de SiegeEngineers/aoe2techtree>`. No editarlos a mano; regenerarlos después de cada parche grande del juego.
 - Las builds están en `app/src/coach/builds.ts`. Los tiempos no se escriben a mano: se calculan en `timing.ts`.
+- Las plantillas de dígitos del HUD (`core/src/aoetrainer_core/hud_glyphs.py`) se generan con `python core/scripts/build_hud_glyphs.py core/tests/fixtures/hud` a partir de recortes etiquetados en `labels.json`. No editarlas a mano.
 
 ## Idioma
 

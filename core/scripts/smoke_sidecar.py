@@ -61,6 +61,16 @@ def main() -> None:
         assert len(report["players"]) >= 2, report["players"]
         print("OK /analyze", report["match"]["map"], [p["civilization"] for p in report["players"]])
 
+        # Lectura de la pantalla: en CI no hay juego, pero la captura tiene que funcionar
+        # (si falta un módulo de mss en el ejecutable, el estado es "unavailable").
+        request(f"{base}/hud")
+        time.sleep(2)
+        hud = request(f"{base}/hud")
+        assert "No module named" not in (hud["message"] or ""), hud
+        if sys.platform == "win32":
+            assert hud["status"] != "unavailable", hud
+        print("OK /hud", hud["status"], hud["screen"], hud["message"])
+
         parent.kill()
         parent.wait()
         code = core.wait(timeout=30)

@@ -2,6 +2,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
+import { ALERT_LABELS, type AlertKey } from '@/coach/hud'
 import { PANEL_LABELS, type OverlaySettings, type PanelKey } from '@/coach/store'
 import { GAME_SPEEDS, LEVELS } from '@/coach/timing'
 
@@ -39,6 +40,38 @@ export function OverlaySettingsForm({ settings, onChange, compact, native }: Pro
           </Label>
           <Switch id="panel-next" checked={settings.showNextStep} onCheckedChange={(checked) => set('showNextStep', checked)} />
         </div>
+
+        <span className="mt-2 font-medium">Lectura de la partida</span>
+        <ToggleRow
+          id="read-game"
+          label="Leer reloj, recursos y población del juego"
+          checked={settings.readGame}
+          onChange={(checked) => set('readGame', checked)}
+        />
+        <ToggleRow
+          id="auto-advance"
+          label="Avanzar la build según los aldeanos"
+          checked={settings.autoAdvance}
+          disabled={!settings.readGame}
+          onChange={(checked) => set('autoAdvance', checked)}
+        />
+        <ToggleRow
+          id="voice"
+          label="Avisos con voz"
+          checked={settings.voice}
+          disabled={!settings.readGame}
+          onChange={(checked) => set('voice', checked)}
+        />
+        {(Object.keys(ALERT_LABELS) as AlertKey[]).map((key) => (
+          <ToggleRow
+            key={key}
+            id={`alert-${key}`}
+            label={`Aviso: ${ALERT_LABELS[key]}`}
+            checked={settings.alerts[key]}
+            disabled={!settings.readGame}
+            onChange={(checked) => set('alerts', { ...settings.alerts, [key]: checked })}
+          />
+        ))}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -119,6 +152,29 @@ export function OverlaySettingsForm({ settings, onChange, compact, native }: Pro
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+function ToggleRow({
+  id,
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Label htmlFor={id} className="font-normal">
+        {label}
+      </Label>
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
   )
 }

@@ -63,6 +63,9 @@ def main() -> None:
         # uvicorn importa sus implementaciones por nombre en tiempo de ejecución.
         "--collect-submodules",
         "uvicorn",
+        # mss elige la implementación de captura según el sistema (mss.windows, ...).
+        "--collect-submodules",
+        "mss",
     ]
     if sys.platform == "win32":
         # Sin ventana de consola al lanzarlo desde la app.

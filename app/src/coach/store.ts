@@ -2,6 +2,7 @@ import { emit, listen } from '@tauri-apps/api/event'
 import { isTauri } from '@tauri-apps/api/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import type { AlertKey } from './hud'
 import type { Age } from './lines'
 import type { ClockState } from './timing'
 
@@ -14,10 +15,11 @@ export interface CoachSelection {
   build: string | null
 }
 
-export type PanelKey = 'clock' | 'build' | 'coach' | 'checklist' | 'attack'
+export type PanelKey = 'clock' | 'game' | 'build' | 'coach' | 'checklist' | 'attack'
 
 export const PANEL_LABELS: Record<PanelKey, string> = {
   clock: 'Reloj y aldeanos',
+  game: 'Partida: recursos y población',
   build: 'Build order',
   coach: 'Coach: próximos pasos',
   checklist: 'Checklist',
@@ -31,6 +33,11 @@ export interface OverlaySettings {
   speed: number
   tolerance: number
   showNextStep: boolean
+  // Lectura de la barra del juego: reloj, recursos y población.
+  readGame: boolean
+  autoAdvance: boolean
+  voice: boolean
+  alerts: Record<AlertKey, boolean>
 }
 
 export interface GameProgress {
@@ -43,12 +50,16 @@ export interface GameProgress {
 export const DEFAULT_SELECTION: CoachSelection = { civ: null, rival: null, build: null }
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
-  panels: { clock: true, build: true, coach: true, checklist: true, attack: true },
+  panels: { clock: true, game: true, build: true, coach: true, checklist: true, attack: true },
   scale: 1,
   opacity: 0.85,
   speed: 1.7,
   tolerance: 60,
   showNextStep: true,
+  readGame: true,
+  autoAdvance: true,
+  voice: true,
+  alerts: { house: true, idle: true, floating: true, ageUp: true },
 }
 
 export const DEFAULT_PROGRESS: GameProgress = {
@@ -65,13 +76,26 @@ function read<T>(key: string, fallback: T): T {
     const raw = localStorage.getItem(PREFIX + key)
     if (!raw) return fallback
     const parsed = JSON.parse(raw) as T
-    if (fallback && typeof fallback === 'object' && !Array.isArray(fallback)) {
-      return { ...fallback, ...parsed }
-    }
+    if (isPlainObject(fallback) && isPlainObject(parsed)) return mergeDefaults(fallback, parsed) as T
     return parsed
   } catch {
     return fallback
   }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// Lo guardado por una versión anterior no tiene las opciones nuevas: se completan con los
+// valores por defecto, también dentro de los objetos (por ejemplo, un panel nuevo).
+export function mergeDefaults(fallback: Record<string, unknown>, saved: Record<string, unknown>): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...fallback, ...saved }
+  for (const [key, value] of Object.entries(fallback)) {
+    const stored = saved[key]
+    if (isPlainObject(value) && isPlainObject(stored)) merged[key] = { ...value, ...stored }
+  }
+  return merged
 }
 
 function write<T>(key: string, value: T): void {
