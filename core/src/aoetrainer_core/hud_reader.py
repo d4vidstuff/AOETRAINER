@@ -77,6 +77,19 @@ class ScreenCapture:
         self._sct.close()
 
 
+# Campos cuyo dibujo se compara entre lecturas: aunque no se reconozcan los números, si el
+# dibujo cambia es que cambió la cantidad (lo usa el aviso de centro urbano sin producir).
+SIGNATURE_FIELDS = ("villagers", "population")
+
+
+def field_signature(reading: hud.FieldReading | None) -> str | None:
+    """Huella corta del dibujo de un campo; None si no hay nada dibujado."""
+    if reading is None or not reading.matches:
+        return None
+    shape = [(m.glyph.width, m.glyph.height, tuple(round(v, 1) for v in m.glyph.grid)) for m in reading.matches]
+    return hashlib.sha1(repr(shape).encode()).hexdigest()[:12]
+
+
 def known_digits(templates: list[Template]) -> dict[str, str]:
     fonts: dict[str, set[str]] = {}
     for template in templates:
@@ -174,6 +187,7 @@ class HudService:
             "gatherers": {name: None for name in hud.RESOURCES},
             "idle": None,
             "has_idle": None,
+            "signatures": {name: None for name in SIGNATURE_FIELDS},
             "known_digits": known_digits(self.templates),
             "learned_digits": "",
             "updated_at": None,
@@ -291,6 +305,7 @@ class HudService:
             "gatherers": reading.gatherers,
             "idle": reading.idle,
             "has_idle": reading.has_idle,
+            "signatures": {name: field_signature(reading.fields.get(name)) for name in SIGNATURE_FIELDS},
             "known_digits": known_digits(self.templates),
             "learned_digits": "".join(sorted({t.label for t in self._learned})),
             "updated_at": now,

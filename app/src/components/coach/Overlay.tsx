@@ -1,8 +1,10 @@
 import {
+  Bot,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Ghost,
+  Lightbulb,
   Pause,
   Play,
   RotateCcw,
@@ -29,6 +31,7 @@ import {
 import { attackAdvice } from '@/coach/counters'
 import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
 import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
+import { useLiveCoach } from '@/coach/liveCoach'
 import { fitOverlayWindow, hideOverlay, isDesktop, onClickThroughChange, onHotkey, setClickThrough } from '@/coach/native'
 import { DEFAULT_PROGRESS, useOverlaySettings, useProgress, useSelection, type PanelKey } from '@/coach/store'
 import { personalize, strategiesFor } from '@/coach/strategies'
@@ -52,6 +55,7 @@ import { ResourceSplit } from './BuildParts'
 import { GamePanel } from './GamePanel'
 import { CivIcon, GameIcons, UnitIcon } from './GameIcon'
 import { NativeSelect } from './NativeSelect'
+import { OverlayCoach } from './OverlayCoach'
 import { OverlaySettingsForm } from './OverlaySettingsForm'
 
 const CIV_OPTIONS = civs.map((civ) => ({ value: civ.key, label: civ.name }))
@@ -99,7 +103,7 @@ function Panel({
   )
   return (
     <section className="rounded-lg border border-primary/25 px-2.5 py-2" style={{ background }}>
-      <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-primary uppercase">
+      <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-primary uppercase">
         {onToggle ? (
           <button
             type="button"
@@ -269,7 +273,7 @@ export function Overlay() {
     return () => observer.disconnect()
   }, [])
 
-  const background = `rgba(38, 27, 18, ${settings.opacity})`
+  const background = `rgba(38, 38, 36, ${settings.opacity})`
   const collapse = (key: PanelKey) => ({
     collapsed: Boolean(settings.collapsed[key]),
     onToggle: () =>
@@ -295,6 +299,35 @@ export function Overlay() {
     .filter((s) => s.tc)
     .slice(0, 2)
     .map((s) => ({ label: TC_LABELS[s.tc!], at: s.idealSeconds + settings.tolerance, duration: tcEventSeconds(s.tc!) }))
+
+  // Coach con IA en vivo: consejos con lo que lee el overlay.
+  const tab = settings.overlayTab
+  const reading = hud?.status === 'reading' && !hud.clock.paused
+  const live = useLiveCoach({
+    active: settings.liveTips || tab === 'coach',
+    auto: settings.liveTips,
+    every: settings.liveTipEvery,
+    readAloud: settings.liveTipVoice,
+    seconds: reading ? seconds : null,
+    running: reading,
+    buildState: () => ({
+      seconds: Math.round(seconds),
+      civ: civ?.name ?? null,
+      rival: rival?.name ?? null,
+      strategy: build && civ ? personalize(build.name, civ) : null,
+      age,
+      step: step && civ ? `${personalize(step.text, civ)} (objetivo: ${step.villagers} aldeanos)` : null,
+      villagers: hud?.villagers ?? null,
+      ideal_villagers: idealVillagers,
+      population: hud?.population ?? null,
+      resources: hud?.resources ?? {},
+      idle: hud?.idle ?? null,
+      tc_idle_seconds: tcIdleSeconds,
+      alerts: alerts.map((a) => a.text),
+    }),
+  })
+  const latestTip = live.entries.find((e) => !e.question && !e.pending && e.text && !e.error)
+  const showTip = tab === 'game' && settings.liveTips && latestTip && latestTip.doneAt !== null && now - latestTip.doneAt < 30_000
 
   const checklist = [...GENERAL_CHECKLIST, ...(build?.checklist ?? [])].filter((item) => ageAtLeast(age, item.age))
   const currentChecklist = checklist.filter((item) => item.age === age || !progress.checked.includes(`${item.age}:${item.text}`))
@@ -339,6 +372,31 @@ export function Overlay() {
           ) : null}
         </header>
 
+        <div role="tablist" aria-label="Pestañas del overlay" className="grid grid-cols-2 gap-1 rounded-lg border border-primary/25 p-0.5" style={{ background }}>
+          {(
+            [
+              ['game', 'Partida'],
+              ['coach', 'Coach IA'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setSettings((prev) => ({ ...prev, overlayTab: key }))}
+              className={cn(
+                'flex items-center justify-center gap-1.5 rounded-md py-1 text-xs font-medium transition-colors',
+                tab === key ? 'bg-primary text-primary-foreground' : 'text-foreground/75 hover:bg-primary/15',
+              )}
+            >
+              {key === 'coach' ? <Bot className="size-3.5" /> : null}
+              {label}
+              {key === 'coach' && live.busy ? <span className="size-1.5 animate-pulse rounded-full bg-current" /> : null}
+            </button>
+          ))}
+        </div>
+
         {ghost ? (
           <div className="rounded-md px-2 py-1 text-[11px] text-foreground/80" style={{ background }}>
             Modo fantasma: los clics pasan al juego. Ctrl+Alt+F para salir.
@@ -367,6 +425,13 @@ export function Overlay() {
                 {alert.text}
               </div>
             ))}
+          </div>
+        ) : null}
+
+        {showTip ? (
+          <div role="status" className="flex items-start gap-2 rounded-lg border border-primary/50 px-2.5 py-1.5" style={{ background }}>
+            <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" />
+            <p className="font-serif text-[13px] leading-snug">{latestTip.text}</p>
           </div>
         ) : null}
 
@@ -406,6 +471,23 @@ export function Overlay() {
           </Panel>
         ) : null}
 
+        {tab === 'coach' ? (
+          <Panel title="Coach IA en vivo" background={background}>
+            <OverlayCoach
+              settings={settings}
+              onChange={setSettings}
+              ready={live.ready}
+              entries={live.entries}
+              busy={live.busy}
+              reading={reading}
+              onAsk={(question) => void live.ask(question)}
+              onStop={live.stop}
+              onClear={live.clear}
+            />
+          </Panel>
+        ) : null}
+        {tab === 'game' ? (
+        <>
         {settings.panels.clock ? (
           <Panel title="Reloj de partida" background={background} {...collapse('clock')}>
             <div className="flex items-center gap-2">
@@ -456,7 +538,7 @@ export function Overlay() {
 
         {settings.panels.game && settings.readGame ? (
           <Panel title="Partida" background={background} {...collapse('game')}>
-            <GamePanel hud={hud} idealVillagers={idealVillagers} />
+            <GamePanel hud={hud} idealVillagers={idealVillagers} tcIdleSeconds={tcIdleSeconds} />
           </Panel>
         ) : null}
 
@@ -603,6 +685,8 @@ export function Overlay() {
               </div>
             ) : null}
           </Panel>
+        ) : null}
+        </>
         ) : null}
         </div>
       </div>

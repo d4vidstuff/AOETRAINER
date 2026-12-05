@@ -42,7 +42,7 @@ El núcleo captura la franja superior de la pantalla (1110 × 50 píxeles) cada 
 
 - **Reloj:** se sincroniza solo, detecta la velocidad y las pausas, y aprende los dígitos que todavía no conoce a partir de la hora que tiene que mostrar.
 - **Barra (recursos, población, aldeanos):** un número que no reconoce queda como "—", nunca se adivina. Esos números se guardan y en *Coach en vivo → Lectura de la partida* se le dice cuál es cada uno.
-- **Avisos** (cada uno se puede apagar, con o sin voz): casas, aldeanos ociosos, centro urbano sin producir, recursos acumulados y subir de edad. El del centro urbano solo cuenta mientras lee los aldeanos o la población: sin lectura no avisa.
+- **Avisos** (cada uno se puede apagar, con o sin voz): casas, aldeanos ociosos, centro urbano sin producir, recursos acumulados y subir de edad. El del centro urbano mira si sube el contador de aldeanos (o la población); si todavía no reconoce esos números, compara el dibujo del contador: si no cambia en unos 37 segundos de juego (más lo que tarde la investigación del paso), avisa. Sin nada que mirar no avisa. El panel *Partida* muestra hace cuánto salió el último aldeano.
 - **Voces:** *Daniela* (español de Argentina) y *Ryan* (inglés) son frases grabadas con [Piper](https://github.com/rhasspy/piper) que vienen con la app, así suenan al instante y sin internet. También se puede usar la voz de Windows. Se elige en *Configuración → Voz*.
 - **Avance de la build:** pasa de paso solo cuando lee en la barra los aldeanos del paso, tres lecturas seguidas iguales (un número mal leído una vez no la hace saltar). Se frena en telar y subidas de edad, que se confirman con Ctrl + Alt + →.
 
@@ -147,6 +147,8 @@ Qué sabe el coach en cada pregunta (se arma un contexto con lo relevante y se l
 - **Tus replays:** las de la carpeta del juego (`Games\Age of Empires 2 DE\<id>\savegame`), las bajadas con el buscador y las de los PRO. Se analizan una vez y quedan guardadas en `%LOCALAPPDATA%\AOETRAINER\library`.
 - **Una partida en particular:** *Preguntar al coach* desde un informe, o elegirla en el chat. Se compara con los PRO métrica por métrica (mejor o peor).
 - **Referencias PRO:** *Actualizar referencias PRO* baja las últimas 5 partidas de cada uno del top 10 en 1v1, las analiza y reescribe `pros.md` y `pros_resumen.json` en `%LOCALAPPDATA%\AOETRAINER` (los que trae la app quedan de respaldo).
+
+**En el overlay**, la pestaña *Coach IA* le pasa al modelo lo que lee en ese momento (minuto, edad, aldeanos contra los ideales, población, recursos, ociosos, centro urbano, paso de la build y avisos) y le pide un consejo de una oración. Los consejos automáticos salen cada 60 segundos de juego (se puede cambiar a 30, 90 o 120) y el último aparece unos segundos arriba de los paneles en la pestaña *Partida*. También se le pueden hacer preguntas cortas, y leer los consejos en voz alta con la voz de Windows. Mientras dura la partida, Ollama deja el modelo cargado para que cada consejo tarde un par de segundos con placa de video.
 
 Un modelo de 4B se equivoca: los números de los informes y del juego son la fuente; el coach los explica. En una PC sin placa de video las respuestas tardan un par de minutos.
 

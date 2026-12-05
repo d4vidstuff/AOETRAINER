@@ -2,12 +2,13 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
-@import "@fontsource-variable/cinzel";
+@import "@fontsource-variable/source-serif-4";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Cinzel Variable', serif;
+    --font-heading: 'Source Serif 4 Variable', Georgia, serif;
+    --font-serif: 'Source Serif 4 Variable', Georgia, serif;
     --font-sans: 'Geist Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-crimson: var(--crimson);
@@ -86,50 +87,41 @@
     --sidebar-ring: oklch(0.708 0 0);
 }
 
-/* Tema de AoE2 Trainer: madera de nogal, dorado y el carmesí de los botones del juego,
-   con texto color pergamino. */
+/* Tema de AoE2 Trainer: carbón cálido, texto marfil y acento terracota, con títulos en serif. */
 .dark {
-    --background: oklch(0.185 0.02 55);
-    --foreground: oklch(0.93 0.03 85);
-    --card: oklch(0.225 0.024 57);
-    --card-foreground: oklch(0.93 0.03 85);
-    --popover: oklch(0.24 0.026 57);
-    --popover-foreground: oklch(0.93 0.03 85);
-    --primary: oklch(0.81 0.125 84);
-    --primary-foreground: oklch(0.22 0.04 60);
-    --secondary: oklch(0.3 0.03 55);
-    --secondary-foreground: oklch(0.93 0.03 85);
-    --muted: oklch(0.265 0.024 56);
-    --muted-foreground: oklch(0.76 0.035 80);
-    --accent: oklch(0.32 0.045 58);
-    --accent-foreground: oklch(0.95 0.03 85);
-    --destructive: oklch(0.6 0.19 27);
-    --crimson: oklch(0.46 0.15 27);
-    --crimson-foreground: oklch(0.95 0.03 85);
-    --border: oklch(0.81 0.1 84 / 17%);
-    --input: oklch(0.81 0.1 84 / 20%);
-    --ring: oklch(0.81 0.125 84 / 60%);
-    --chart-1: oklch(0.81 0.125 84);
-    --chart-2: oklch(0.7 0.11 195);
-    --chart-3: oklch(0.6 0.17 27);
-    --chart-4: oklch(0.66 0.13 260);
-    --chart-5: oklch(0.73 0.14 145);
-    --sidebar: oklch(0.15 0.018 50);
-    --sidebar-foreground: oklch(0.9 0.03 85);
-    --sidebar-primary: oklch(0.81 0.125 84);
-    --sidebar-primary-foreground: oklch(0.22 0.04 60);
-    --sidebar-accent: oklch(0.46 0.15 27 / 30%);
-    --sidebar-accent-foreground: oklch(0.96 0.03 85);
-    --sidebar-border: oklch(0.81 0.1 84 / 16%);
-    --sidebar-ring: oklch(0.81 0.125 84 / 60%);
-}
-
-/* Fondo de la ventana principal: un brillo dorado suave arriba, como la luz sobre el pergamino. */
-html:not(.overlay-window) body {
-    background-image:
-        radial-gradient(ellipse 80% 45% at 60% -10%, oklch(0.81 0.125 84 / 7%), transparent 70%),
-        radial-gradient(ellipse 60% 40% at 0% 100%, oklch(0.46 0.15 27 / 6%), transparent 70%);
-    background-attachment: fixed;
+    --background: #262624;
+    --foreground: #faf9f5;
+    --card: #2d2d2a;
+    --card-foreground: #faf9f5;
+    --popover: #30302d;
+    --popover-foreground: #faf9f5;
+    --primary: #d97757;
+    --primary-foreground: #ffffff;
+    --secondary: #3a3935;
+    --secondary-foreground: #faf9f5;
+    --muted: #33322f;
+    --muted-foreground: #b7b5a9;
+    --accent: #3a3935;
+    --accent-foreground: #faf9f5;
+    --destructive: #e0675a;
+    --crimson: #bf4d43;
+    --crimson-foreground: #faf9f5;
+    --border: rgb(222 220 209 / 13%);
+    --input: rgb(222 220 209 / 16%);
+    --ring: rgb(217 119 87 / 60%);
+    --chart-1: #d97757;
+    --chart-2: #6a9bcc;
+    --chart-3: #bf4d43;
+    --chart-4: #cbcadb;
+    --chart-5: #788c5d;
+    --sidebar: #1f1e1d;
+    --sidebar-foreground: #e8e6dc;
+    --sidebar-primary: #d97757;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #34332f;
+    --sidebar-accent-foreground: #faf9f5;
+    --sidebar-border: rgb(222 220 209 / 10%);
+    --sidebar-ring: rgb(217 119 87 / 60%);
 }
 
 @layer base {
@@ -154,5 +146,5 @@ html.overlay-window #root {
 /* Desplazamiento fino dentro del overlay. */
 .overlay-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgb(253 230 138 / 0.25) transparent;
+  scrollbar-color: rgb(217 119 87 / 0.35) transparent;
 }

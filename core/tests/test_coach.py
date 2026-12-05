@@ -458,7 +458,7 @@ def test_chat_endpoint_streams_sources_and_tokens(monkeypatch, report, tmp_path)
 
     seen = {}
 
-    def fake_stream(messages, model="aoe2-coach", opener=None):
+    def fake_stream(messages, model="aoe2-coach", opener=None, options=None, keep_alive=None):
         seen["messages"] = messages
         yield "Hacé "
         yield "casas."
@@ -481,7 +481,7 @@ def test_chat_endpoint_streams_sources_and_tokens(monkeypatch, report, tmp_path)
 def test_chat_endpoint_reports_ollama_errors(monkeypatch, tmp_path):
     from aoetrainer_core import api as api_mod
 
-    def broken(messages, model="aoe2-coach", opener=None):
+    def broken(messages, model="aoe2-coach", opener=None, options=None, keep_alive=None):
         raise OSError("sin ollama")
         yield ""  # noqa: unreachable - generador
 
@@ -489,6 +489,45 @@ def test_chat_endpoint_reports_ollama_errors(monkeypatch, tmp_path):
     client = TestClient(create_app(library=library.Library(folders=lambda: {}, cache=tmp_path)))
     events = [json.loads(line) for line in client.post("/coach/chat", json={"messages": [{"role": "user", "content": "hola"}]}).text.splitlines()]
     assert events[-1]["type"] == "error" and "Ollama" in events[-1]["message"]
+
+
+def test_live_tip_uses_the_game_state(monkeypatch, tmp_path):
+    from aoetrainer_core import api as api_mod
+    from aoetrainer_core.live import QUESTION_OPTIONS, TIP_OPTIONS, describe_state
+
+    seen = []
+
+    def fake_stream(messages, model="aoe2-coach", opener=None, options=None, keep_alive=None):
+        seen.append((messages, options, keep_alive))
+        yield "Hacé una casa ya."
+
+    monkeypatch.setattr(api_mod, "chat_stream", fake_stream)
+    client = TestClient(create_app(library=library.Library(folders=lambda: {}, cache=tmp_path)))
+    state = {
+        "seconds": 330,
+        "civ": "Francos",
+        "age": "feudal",
+        "step": "+3 al oro",
+        "villagers": 18,
+        "ideal_villagers": 21,
+        "population": {"current": 23, "cap": 25},
+        "resources": {"food": 120, "wood": 640, "gold": None, "stone": 200},
+        "idle": 1,
+        "tc_idle_seconds": 48,
+        "alerts": ["Aldeano ocioso"],
+    }
+    events = [json.loads(line) for line in client.post("/coach/live", json={"state": state}).text.splitlines()]
+    assert "".join(e.get("text", "") for e in events) == "Hacé una casa ya."
+    messages, options, keep_alive = seen[-1]
+    prompt = messages[-1]["content"]
+    assert "Minuto de juego: 5:30" in prompt and "te faltan 3" in prompt and "madera 640" in prompt
+    assert "oro" not in prompt.split("Recursos:")[1].split("\n")[0]  # lo que no se lee no se inventa
+    assert "sin hacer aldeanos hace 48 segundos" in prompt
+    assert "DATOS DE MI CIVILIZACIÓN (Francos" in prompt
+    assert options == TIP_OPTIONS and keep_alive
+    client.post("/coach/live", json={"state": state, "question": "¿Subo a Castillos?"})
+    assert "PREGUNTA: ¿Subo a Castillos?" in seen[-1][0][-1]["content"] and seen[-1][1] == QUESTION_OPTIONS
+    assert describe_state({}) == "Minuto de juego: desconocido"
 
 
 def test_download_control_endpoints(tmp_path):

@@ -25,7 +25,7 @@ export function AppSidebar() {
         <div className="flex items-center gap-2.5">
           <img src="/icon.png" alt="" className="size-9 rounded-md" draggable={false} />
           <div className="min-w-0">
-            <div className="font-heading text-base leading-tight font-semibold tracking-wide text-primary">AoE2 Trainer</div>
+            <div className="font-heading text-base leading-tight font-semibold text-primary">AoE2 Trainer</div>
             <div className="text-[11px] text-muted-foreground">
               by <span className="font-medium text-sidebar-foreground">nachito</span>
               {version ? ` · v${version}` : ''}
@@ -36,7 +36,7 @@ export function AppSidebar() {
       <SidebarContent>
         {PAGE_GROUPS.map((group) => (
           <SidebarGroup key={group.id} className="py-1">
-            {group.label ? <SidebarGroupLabel className="font-heading tracking-wider">{group.label}</SidebarGroupLabel> : null}
+            {group.label ? <SidebarGroupLabel className="font-heading">{group.label}</SidebarGroupLabel> : null}
             <SidebarGroupContent>
               <SidebarMenu>
                 {PAGES.filter((p) => p.group === group.id).map((item) => (

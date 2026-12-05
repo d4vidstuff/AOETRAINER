@@ -28,6 +28,8 @@ export interface HudState {
   gatherers: Record<ResourceKey, number | null>
   idle: number | null
   has_idle: boolean | null
+  // Huella del dibujo de cada contador: cambia cuando cambia el número, aunque no se reconozca.
+  signatures?: { villagers: string | null; population: string | null }
   known_digits: Record<string, string>
   learned_digits: string
   frame_age: number | null
@@ -275,44 +277,62 @@ export class AlertScheduler {
 // produce: se deja de medir (nunca se avisa a ciegas).
 export const TC_IDLE_BLIND_SECONDS = 4
 
+type TcSource = 'villagers' | 'villagers-drawing' | 'population' | 'population-drawing'
+
 /**
- * Mide cuánto tiempo de juego pasó sin que suban los aldeanos (o la población, si los
- * aldeanos todavía no se pueden leer). Usa el reloj del juego, así que en pausa no avanza.
- * Devuelve null mientras el contador no se lea: sin lectura no hay aviso.
+ * Lo que se usa para saber si el centro urbano produce, en orden de preferencia: la cantidad de
+ * aldeanos, el dibujo del contador de aldeanos (si cambia, cambió la cantidad aunque no se
+ * conozcan esos números), y lo mismo con la población.
+ */
+export function tcCounter(hud: HudState): { source: TcSource; value: number | string } | null {
+  if (hud.villagers !== null) return { source: 'villagers', value: hud.villagers }
+  if (hud.signatures?.villagers) return { source: 'villagers-drawing', value: hud.signatures.villagers }
+  if (hud.population) return { source: 'population', value: hud.population.current }
+  if (hud.signatures?.population) return { source: 'population-drawing', value: hud.signatures.population }
+  return null
+}
+
+/**
+ * Mide cuánto tiempo de juego pasó sin que suban los aldeanos (ver `tcCounter`). Usa el reloj
+ * del juego, así que en pausa no avanza. Devuelve null mientras no haya nada que mirar: sin
+ * lectura no hay aviso.
  */
 export class TcIdleTracker {
-  private source: 'villagers' | 'population' | null = null
-  private count: number | null = null
+  private source: TcSource | null = null
+  private value: number | string | null = null
   private since: number | null = null
   private lastRead: number | null = null
 
   update(hud: HudState | null): number | null {
     if (!hud || hud.status !== 'reading' || hud.clock.seconds === null) return null
     const now = hud.clock.seconds
-    const source = hud.villagers !== null ? 'villagers' : hud.population ? 'population' : null
-    const value = source === 'villagers' ? hud.villagers : (hud.population?.current ?? null)
-    if (source === null || value === null) {
+    const counter = tcCounter(hud)
+    if (counter === null) {
       if (this.lastRead === null || now - this.lastRead > TC_IDLE_BLIND_SECONDS) this.reset()
       return null
     }
     // Primera lectura (o después de un rato sin leer), otra fuente o el reloj volvió atrás
     // (partida nueva): se empieza de cero.
-    if (this.since === null || this.source !== source || now < this.since - 5) {
-      this.source = source
-      this.count = value
+    if (this.since === null || this.source !== counter.source || now < this.since - 5) {
+      this.source = counter.source
+      this.value = counter.value
       this.since = now
       this.lastRead = now
       return 0
     }
     this.lastRead = now
-    if (this.count !== null && value > this.count) this.since = now
-    this.count = value
+    const changed =
+      typeof counter.value === 'number' && typeof this.value === 'number'
+        ? counter.value > this.value
+        : counter.value !== this.value
+    if (changed) this.since = now
+    this.value = counter.value
     return Math.max(0, now - this.since)
   }
 
   reset(): void {
     this.source = null
-    this.count = null
+    this.value = null
     this.since = null
     this.lastRead = null
   }

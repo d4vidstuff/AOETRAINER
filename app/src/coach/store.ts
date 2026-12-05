@@ -40,6 +40,11 @@ export interface OverlaySettings {
   voice: boolean
   // Daniela (español) o Ryan (inglés) grabadas, o la voz de Windows.
   voiceName: VoiceName
+  // Coach con IA en el overlay: pestaña abierta y consejos en vivo.
+  overlayTab: 'game' | 'coach'
+  liveTips: boolean
+  liveTipEvery: number
+  liveTipVoice: boolean
   alerts: Record<AlertKey, boolean>
   // Paneles plegados (solo se ve el título).
   collapsed: Partial<Record<PanelKey, boolean>>
@@ -65,6 +70,10 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   autoAdvance: true,
   voice: true,
   voiceName: 'daniela',
+  overlayTab: 'game',
+  liveTips: true,
+  liveTipEvery: 60,
+  liveTipVoice: false,
   alerts: { house: true, idle: true, tcIdle: true, floating: true, ageUp: true },
   collapsed: {},
 }

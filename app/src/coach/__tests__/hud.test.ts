@@ -165,6 +165,18 @@ describe('centro urbano sin producir', () => {
     expect(tracker.update(null)).toBeNull()
   })
 
+  it('sin reconocer los números usa el dibujo del contador (cambia el dibujo = nuevo aldeano)', () => {
+    const tracker = new TcIdleTracker()
+    const drawn = (seconds: number, signature: string) =>
+      hudState({ clock: { ...hudState().clock, seconds }, villagers: null, population: null, signatures: { villagers: signature, population: null } })
+    expect(tracker.update(drawn(60, 'a'))).toBe(0)
+    expect(tracker.update(drawn(80, 'a'))).toBe(20)
+    expect(tracker.update(drawn(85, 'b'))).toBe(0)
+    expect(tracker.update(drawn(130, 'b'))).toBe(45)
+    const alerts = evaluateAlerts(drawn(130, 'b'), context({ tcIdleSeconds: 45 }))
+    expect(alerts.map((a) => a.key)).toContain('tcIdle')
+  })
+
   it('sin lectura no mide ni avisa, y si deja de leer un rato empieza de cero', () => {
     const tracker = new TcIdleTracker()
     // Ni aldeanos ni población: el tiempo no corre (antes avisaba "sin producir hace 170 s").

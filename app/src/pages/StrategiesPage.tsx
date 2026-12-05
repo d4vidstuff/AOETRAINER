@@ -33,7 +33,7 @@ function CivHeader({ civ, rival, onRival }: { civ: Civ; rival: string | null; on
           <div className="flex min-w-0 items-center gap-4">
             <CivIcon civ={civ} className="size-16 ring-2 ring-primary/50" />
             <div className="min-w-0">
-              <h2 className="font-heading text-2xl font-semibold tracking-wide">{civ.name}</h2>
+              <h2 className="font-heading text-2xl font-semibold">{civ.name}</h2>
               <p className="text-sm text-muted-foreground">{civ.description}</p>
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {civ.tags.map((tag) => (

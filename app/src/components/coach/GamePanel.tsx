@@ -8,7 +8,16 @@ const RESOURCE_STYLES: Record<ResourceKey, string> = {
   stone: 'bg-slate-400/20 text-slate-100',
 }
 
-export function GamePanel({ hud, idealVillagers }: { hud: HudState | null; idealVillagers: number | null }) {
+export function GamePanel({
+  hud,
+  idealVillagers,
+  tcIdleSeconds,
+}: {
+  hud: HudState | null
+  idealVillagers: number | null
+  // Solo en el overlay, que es el que mide el centro urbano.
+  tcIdleSeconds?: number | null
+}) {
   if (!hud) return <p className="text-xs text-foreground/60">Conectando con el núcleo…</p>
   if (hud.status !== 'reading') {
     return (
@@ -49,6 +58,15 @@ export function GamePanel({ hud, idealVillagers }: { hud: HudState | null; ideal
         <span className={hud.has_idle ? 'font-semibold text-amber-300' : 'text-foreground/70'}>
           {hud.has_idle === null ? 'Ociosos —' : hud.has_idle ? 'Hay ociosos' : 'Sin ociosos'}
         </span>
+        {tcIdleSeconds === undefined ? null : (
+          <span className={cn('tabular-nums', tcIdleSeconds !== null && tcIdleSeconds >= 30 ? 'font-semibold text-red-300' : 'text-foreground/70')}>
+          {tcIdleSeconds === null
+            ? 'Centro urbano —'
+            : tcIdleSeconds < 5
+              ? 'Centro urbano produciendo'
+              : `Último aldeano hace ${Math.floor(tcIdleSeconds)} s`}
+          </span>
+        )}
       </div>
       {missing ? (
         <p className="text-[11px] text-foreground/50">

@@ -470,3 +470,18 @@ def test_teach_endpoints(tmp_path):
     assert taught["learned_digits"]
     forgotten = client.delete("/hud/learned").json()
     assert forgotten["known_digits"] == before["known_digits"] and not forgotten["learned_digits"]
+
+
+def test_signatures_follow_the_drawing_even_without_reading_it():
+    from aoetrainer_core.hud_reader import field_signature
+
+    def signature(name: str, field: str) -> str | None:
+        return field_signature(read_hud(load(name), TEMPLATES).fields[field])
+
+    # Misma cantidad en dos capturas distintas: misma huella. Otra cantidad: otra huella.
+    assert signature("hud-1.png", "villagers") == signature("hud-2.png", "villagers")
+    assert signature("hud-1.png", "villagers") != signature("hud-4.png", "villagers")
+    assert signature("hud-1.png", "population") != signature("hud-4.png", "population")
+    # Sin plantillas no se reconoce ningún número, pero la huella es la misma.
+    blind = field_signature(read_hud(load("hud-4.png"), []).fields["villagers"])
+    assert blind == signature("hud-4.png", "villagers")

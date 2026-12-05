@@ -323,9 +323,20 @@ class CoachService:
 # --- Chat ---
 
 
-def chat_stream(messages: list[dict[str, str]], model: str = COACH_MODEL, opener=None) -> Iterator[str]:
+def chat_stream(
+    messages: list[dict[str, str]],
+    model: str = COACH_MODEL,
+    opener=None,
+    options: dict | None = None,
+    keep_alive: str | None = None,
+) -> Iterator[str]:
     """Pedazos de la respuesta del modelo a medida que se generan."""
-    payload = {"model": model, "messages": messages, "stream": True}
+    payload: dict = {"model": model, "messages": messages, "stream": True}
+    if options:
+        payload["options"] = options
+    if keep_alive:
+        # Durante la partida el modelo queda cargado para que cada consejo salga rápido.
+        payload["keep_alive"] = keep_alive
     request = urllib.request.Request(
         ollama_url() + "/api/chat", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
     )

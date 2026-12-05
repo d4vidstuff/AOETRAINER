@@ -119,18 +119,10 @@ export async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (eve
   if (buffer.trim()) onEvent(JSON.parse(buffer) as ChatEvent)
 }
 
-export async function chat(
-  messages: ChatMessage[],
-  attachment: { report?: MatchReport; replayId?: string } | null,
-  onEvent: (event: ChatEvent) => void,
-  signal?: AbortSignal,
-): Promise<void> {
+async function stream(path: string, body: unknown, onEvent: (event: ChatEvent) => void, signal?: AbortSignal): Promise<void> {
   let response: Response
   try {
-    response = await fetch(`${await coreUrl()}/coach/chat`, {
-      ...json({ messages, report: attachment?.report ?? null, replay_id: attachment?.replayId ?? null }),
-      signal,
-    })
+    response = await fetch(`${await coreUrl()}${path}`, { ...json(body), signal })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new CoreError('No se pudo conectar con el núcleo.')
@@ -138,14 +130,56 @@ export async function chat(
   if (!response.ok || !response.body) {
     let detail = `El núcleo respondió con el código ${response.status}.`
     try {
-      const body = (await response.json()) as { detail?: unknown }
-      if (typeof body.detail === 'string') detail = body.detail
+      const parsed = (await response.json()) as { detail?: unknown }
+      if (typeof parsed.detail === 'string') detail = parsed.detail
     } catch {
       // Sin JSON.
     }
     throw new CoreError(detail)
   }
   await readEvents(response.body, onEvent)
+}
+
+export function chat(
+  messages: ChatMessage[],
+  attachment: { report?: MatchReport; replayId?: string } | null,
+  onEvent: (event: ChatEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return stream(
+    '/coach/chat',
+    { messages, report: attachment?.report ?? null, replay_id: attachment?.replayId ?? null },
+    onEvent,
+    signal,
+  )
+}
+
+/** Estado de la partida que se le pasa al coach en vivo (ver core/src/aoetrainer_core/live.py). */
+export interface LiveState {
+  seconds: number | null
+  civ: string | null
+  rival: string | null
+  strategy: string | null
+  age: string
+  step: string | null
+  villagers: number | null
+  ideal_villagers: number | null
+  population: { current: number; cap: number } | null
+  resources: Record<string, number | null>
+  idle: number | null
+  tc_idle_seconds: number | null
+  alerts: string[]
+}
+
+/** Consejo en vivo (sin pregunta) o respuesta corta a una pregunta durante la partida. */
+export function liveAdvice(
+  state: LiveState,
+  question: string | null,
+  history: ChatMessage[],
+  onEvent: (event: ChatEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return stream('/coach/live', { state, question, history }, onEvent, signal)
 }
 
 export function formatBytes(bytes: number): string {

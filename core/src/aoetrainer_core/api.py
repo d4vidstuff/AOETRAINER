@@ -18,6 +18,7 @@ from .compare import load_pro_rows
 from .hud_reader import HudService
 from .knowledge import load_sections
 from .library import Library
+from .live import QUESTION_OPTIONS, TIP_OPTIONS, build_live_messages
 from .llm import CoachService, LlmError, chat_stream
 from .pros import ProsUpdater
 
@@ -47,6 +48,13 @@ class ChatMessage(BaseModel):
     content: str = Field(max_length=8000)
 
 
+class LiveRequest(BaseModel):
+    # Estado de la partida que arma el overlay (ver app/src/coach/live.ts).
+    state: dict[str, Any]
+    question: str | None = Field(None, max_length=500)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=8)
+
+
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
     # Informe de la partida sobre la que se pregunta (por ejemplo, abierto en la app).
@@ -57,6 +65,25 @@ class ChatRequest(BaseModel):
 class ProsRequest(BaseModel):
     top: int = Field(10, ge=1, le=30)
     per_player: int = Field(5, ge=1, le=10)
+
+
+def _stream(
+    messages: list[dict[str, str]],
+    sources: list[str],
+    options: dict | None = None,
+    keep_alive: str | None = None,
+) -> Iterator[bytes]:
+    """Respuesta del coach como eventos NDJSON: fuentes, pedazos de texto y fin (o error)."""
+    yield (json.dumps({"type": "sources", "sources": sources}) + "\n").encode()
+    try:
+        for piece in chat_stream(messages, options=options, keep_alive=keep_alive):
+            yield (json.dumps({"type": "token", "text": piece}) + "\n").encode()
+        yield b'{"type": "done"}\n'
+    except LlmError as exc:
+        yield (json.dumps({"type": "error", "message": str(exc)}) + "\n").encode()
+    except OSError:
+        message = "No se pudo hablar con Ollama. Revisá que esté abierto y que el modelo esté instalado."
+        yield (json.dumps({"type": "error", "message": message}) + "\n").encode()
 
 
 def create_app(
@@ -190,19 +217,15 @@ def create_app(
             raise HTTPException(status_code=422, detail="El informe de la partida no tiene el formato esperado.") from exc
         messages = build_messages(history, context)
 
-        def events() -> Iterator[bytes]:
-            yield (json.dumps({"type": "sources", "sources": context.sources}) + "\n").encode()
-            try:
-                for piece in chat_stream(messages):
-                    yield (json.dumps({"type": "token", "text": piece}) + "\n").encode()
-                yield b'{"type": "done"}\n'
-            except LlmError as exc:
-                yield (json.dumps({"type": "error", "message": str(exc)}) + "\n").encode()
-            except OSError:
-                message = "No se pudo hablar con Ollama. Revisá que esté abierto y que el modelo esté instalado."
-                yield (json.dumps({"type": "error", "message": message}) + "\n").encode()
+        return StreamingResponse(_stream(messages, context.sources), media_type="application/x-ndjson")
 
-        return StreamingResponse(events(), media_type="application/x-ndjson")
+    @app.post("/coach/live")
+    def coach_live(body: LiveRequest) -> StreamingResponse:
+        messages = build_live_messages(
+            body.state, body.question, load_sections(), [m.model_dump() for m in body.history]
+        )
+        options = QUESTION_OPTIONS if body.question else TIP_OPTIONS
+        return StreamingResponse(_stream(messages, [], options, "30m"), media_type="application/x-ndjson")
 
     # --- Biblioteca de replays ---
 

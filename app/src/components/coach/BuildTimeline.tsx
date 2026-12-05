@@ -24,7 +24,7 @@ export function BuildTimeline({ steps, civ, current }: { steps: TimedStep[]; civ
         <section key={`${group.age}-${group.steps[0].index}`} className="flex flex-col gap-2">
           <header className="flex items-center gap-2">
             <img src={iconUrl(AGE_ICONS[group.age])} alt="" className="size-6" draggable={false} />
-            <h4 className="font-heading text-sm font-semibold tracking-wide text-primary">{AGE_LABELS[group.age]}</h4>
+            <h4 className="font-heading text-sm font-semibold text-primary">{AGE_LABELS[group.age]}</h4>
             <span className="text-xs text-muted-foreground">
               desde {formatClock(group.steps[0].idealSeconds)} · {group.steps.length} {group.steps.length === 1 ? 'paso' : 'pasos'}
             </span>
