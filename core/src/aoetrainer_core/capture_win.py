@@ -152,6 +152,10 @@ if sys.platform == "win32":  # pragma: no cover - solo en Windows
         finally:
             kernel32.CloseHandle(handle)
 
+    def window_details(hwnd) -> dict:
+        path = _process_path(hwnd)
+        return {"title": _window_title(hwnd), "process": path.rsplit("\\", 1)[-1] if path else None}
+
     def find_game_window():
         """La ventana visible del juego, o None."""
         found = []
@@ -225,18 +229,24 @@ class GameWindowCapture:  # pragma: no cover - solo en Windows
         self._area = client_area(self._hwnd) if self._hwnd else None
         # Si la copia de pantalla sale negra, se queda con PrintWindow hasta reabrir.
         self._print = False
-        if self._area and self._area.width > 0 and self._area.height > 0:
+        # Lo que se ve en el diagnóstico de "Lectura de la partida".
+        self.info: dict = {}
+        if self._hwnd and self._area and self._area.width > 0 and self._area.height > 0:
             self.size = (self._area.width, self._area.height)
             self.source = "window"
+            self.info = {"source": "window", **window_details(self._hwnd)}
         else:
             self._area = None
             monitor = self._sct.monitors[1]
             self._monitor = monitor
             self.size = (int(monitor["width"]), int(monitor["height"]))
             self.source = "monitor"
+            # La ventana puede existir minimizada (con tamaño 0).
+            self.info = {"source": "monitor", "minimized": bool(self._hwnd and user32.IsIconic(self._hwnd))}
 
     def grab(self) -> Frame:
         if self._area is None:
+            self.info["method"] = "pantalla (monitor principal)"
             region = {
                 "left": self._monitor["left"],
                 "top": self._monitor["top"],
@@ -246,20 +256,38 @@ class GameWindowCapture:  # pragma: no cover - solo en Windows
             shot = self._sct.grab(region)
             return Frame(shot.width, shot.height, shot.bgra, "BGRA")
         if not user32.IsWindow(self._hwnd) or user32.IsIconic(self._hwnd):
+            self.info["minimized"] = True
             return Frame(1, 1, bytes(4), "BGRA")
+        self.info["minimized"] = False
         # La ventana se puede mover o cambiar de tamaño: se vuelve a medir en cada captura.
         area = client_area(self._hwnd)
         if area and area.width > 0 and area.height > 0:
             self._area = area
             self.size = (area.width, area.height)
+        self.info["area"] = {"left": self._area.left, "top": self._area.top, "width": self._area.width, "height": self._area.height}
+        screen_frame = None
         if not self._print:
             width, height = strip_size(self._area)
             shot = self._sct.grab({"left": self._area.left, "top": self._area.top, "width": width, "height": height})
-            frame = Frame(shot.width, shot.height, shot.bgra, "BGRA")
-            if frame.max_brightness() >= BLACK_LIMIT:
-                return frame
-            self._print = True
-        return print_window(self._hwnd, self._area)
+            screen_frame = Frame(shot.width, shot.height, shot.bgra, "BGRA")
+            self.info["screen_brightness"] = screen_frame.max_brightness()
+            if self.info["screen_brightness"] >= BLACK_LIMIT:
+                self.info["method"] = "copia de pantalla"
+                return screen_frame
+        # La copia de pantalla sale negra: se le pide la imagen a la ventana.
+        try:
+            frame = print_window(self._hwnd, self._area)
+        except OSError as exc:
+            self.info["window_error"] = str(exc)
+            self._print = False
+            if screen_frame is None:
+                raise
+            return screen_frame
+        self.info["window_brightness"] = frame.max_brightness()
+        self.info["method"] = "imagen de la ventana (PrintWindow)"
+        # Si así se ve, se sigue por este camino; si también sale negro, se vuelve a probar los dos.
+        self._print = self.info["window_brightness"] >= BLACK_LIMIT
+        return frame
 
     def close(self) -> None:
         self._sct.close()

@@ -544,6 +544,9 @@ def test_game_window_capture_falls_back_to_printwindow_when_black(monkeypatch):
     monkeypatch.setitem(sys.modules, "mss", types.SimpleNamespace(mss=FakeMss))
     monkeypatch.setattr(capture_win, "_dpi_aware", lambda: None, raising=False)
     monkeypatch.setattr(capture_win, "find_game_window", lambda: 42, raising=False)
+    monkeypatch.setattr(
+        capture_win, "window_details", lambda hwnd: {"title": "Age of Empires II: Definitive Edition", "process": "AoE2DE_s.exe"}, raising=False
+    )
     monkeypatch.setattr(capture_win, "client_area", lambda hwnd: ClientArea(100, 31, 1920, 1017), raising=False)
     monkeypatch.setattr(capture_win, "print_window", fake_print, raising=False)
     monkeypatch.setattr(
@@ -557,6 +560,8 @@ def test_game_window_capture_falls_back_to_printwindow_when_black(monkeypatch):
     assert calls["grab"][0] == {"left": 100, "top": 31, "width": hud.STRIP_WIDTH, "height": hud.STRIP_HEIGHT}
     assert capture.grab() is bright
     assert len(calls["grab"]) == 1 and calls["print"] == 2
+    assert capture.info["method"].startswith("imagen de la ventana") and capture.info["screen_brightness"] == 0
+    assert capture.info["process"] == "AoE2DE_s.exe" and capture.info["area"]["height"] == 1017
 
     # Sin ventana del juego: el monitor principal, como antes.
     monkeypatch.setattr(capture_win, "find_game_window", lambda: None, raising=False)
@@ -572,3 +577,28 @@ def test_missing_game_window_is_explained(tmp_path, monkeypatch):
     canvas.clear((0, 0, hud.STRIP_WIDTH, hud.STRIP_HEIGHT), color=(90, 70, 50))
     state = new_service(tmp_path).process(canvas.frame(), (1024, 768), 1.0, "monitor")
     assert state["status"] == "no_game" and "ventana de Age of Empires II" in state["message"]
+
+
+def test_each_problem_is_named(tmp_path, monkeypatch):
+    import sys
+
+    service = new_service(tmp_path)
+    black = Frame(hud.STRIP_WIDTH, hud.STRIP_HEIGHT, bytes(hud.STRIP_WIDTH * hud.STRIP_HEIGHT * 4))
+    canvas = Canvas()
+    canvas.clear((0, 0, hud.STRIP_WIDTH, hud.STRIP_HEIGHT), color=(90, 70, 50))
+    menu = canvas.frame()
+    window = {"source": "window", "title": "Age of Empires II: Definitive Edition", "screen_brightness": 0, "window_brightness": 0}
+
+    black_state = service.process(black, (1920, 1080), 1.0, window)
+    assert black_state["problem"] == "black" and "pidiéndole la imagen a la ventana" in black_state["message"]
+    assert black_state["diagnostics"]["capture"]["title"].startswith("Age of Empires")
+    assert service.process(menu, (1920, 1080), 1.0, {"source": "window", "minimized": True})["problem"] == "minimized"
+    assert service.process(menu, (1600, 900), 1.0, window)["problem"] == "resolution"
+    no_bar = service.process(menu, (1920, 1080), 1.0, window)
+    assert no_bar["problem"] == "no_bar" and no_bar["diagnostics"]["brightness"] > 25
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert service.process(menu, (1920, 1080), 1.0, {"source": "monitor"})["problem"] == "no_window"
+    good = service.process(load("hud-1.png"), (1920, 1080), 1.0, window)
+    assert good["problem"] is None and "wood" in good["diagnostics"]["read_fields"]
+    # La imagen del diagnóstico es la última captura.
+    assert service.strip_png().startswith(b"\x89PNG")

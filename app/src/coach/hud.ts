@@ -35,7 +35,47 @@ export interface HudState {
   known_digits: Record<string, string>
   learned_digits: string
   frame_age: number | null
+  // Qué impide leer la partida (null si se lee bien) y cómo se capturó.
+  problem?: HudProblem | null
+  diagnostics?: HudDiagnostics | null
 }
+
+export type HudProblem = 'no_window' | 'minimized' | 'black' | 'resolution' | 'no_bar' | 'error'
+
+export interface HudDiagnostics {
+  capture: {
+    source?: 'window' | 'monitor'
+    title?: string
+    process?: string | null
+    method?: string
+    area?: { left: number; top: number; width: number; height: number }
+    screen_brightness?: number
+    window_brightness?: number
+    window_error?: string
+    minimized?: boolean
+  }
+  size: [number, number]
+  brightness: number
+  read_fields: string[]
+}
+
+/** Los casos que puede tener la lectura, en el orden en que se revisan. */
+export const HUD_PROBLEMS: { key: HudProblem; title: string; fix: string }[] = [
+  { key: 'no_window', title: 'No encuentra el juego', fix: 'Abrí Age of Empires II y que no esté minimizado.' },
+  { key: 'minimized', title: 'El juego está minimizado', fix: 'Volvé a la partida.' },
+  {
+    key: 'black',
+    title: 'La imagen sale negra',
+    fix: 'Pantalla completa en ventana o Ventana; si sigue, apagá "Optimizaciones para juegos en ventana" en Windows.',
+  },
+  { key: 'resolution', title: 'Otra resolución', fix: 'Poné el juego a 1920 × 1080.' },
+  {
+    key: 'no_bar',
+    title: 'No reconoce la barra',
+    fix: 'Entrá a una partida. Si ya estás jugando, el tamaño de la interfaz del juego tiene que estar en el de fábrica.',
+  },
+  { key: 'error', title: 'Error al capturar', fix: 'Mandá el diagnóstico.' },
+]
 
 export const RESOURCE_LABELS: Record<ResourceKey, string> = {
   food: 'Comida',

@@ -70,6 +70,8 @@ class ScreenCapture:
         monitor = self._sct.monitors[1]
         self._monitor = monitor
         self.size = (int(monitor["width"]), int(monitor["height"]))
+        self.source = "monitor"
+        self.info = {"source": "monitor", "method": "pantalla (monitor principal)"}
 
     def grab(self) -> Frame:
         region = {
@@ -218,6 +220,8 @@ class HudService:
             "age": {"signature": None, "dark": None},
             "known_digits": known_digits(self.templates),
             "learned_digits": "",
+            "problem": None,
+            "diagnostics": None,
             "updated_at": None,
         }
 
@@ -237,6 +241,12 @@ class HudService:
             state.pop("updated_at")
             state["frame_age"] = None
         return state
+
+    def strip_png(self) -> bytes | None:
+        """La última franja capturada (para el diagnóstico)."""
+        with self._lock:
+            frame = self._last_frame
+        return png_bytes(frame) if frame is not None and frame.width > 1 else None
 
     def save_strip(self) -> Path | None:
         """Guarda la última franja capturada como PNG (no incluye nombres de jugadores)."""
@@ -266,10 +276,11 @@ class HudService:
                         capture = self._capture_factory()
                         opened_at = now
                     frame = capture.grab()
-                    state = self.process(frame, capture.size, now, getattr(capture, "source", "window"))
+                    state = self.process(frame, capture.size, now, getattr(capture, "info", None) or getattr(capture, "source", "window"))
                 except Exception as exc:  # noqa: BLE001 - la captura no debe tirar el núcleo
                     capture = None
                     state = self._empty_state("unavailable", f"No se pudo capturar la pantalla: {exc}")
+                    state["problem"] = "error"
                 with self._lock:
                     self._state = state
                 time.sleep(self._interval)
@@ -280,37 +291,76 @@ class HudService:
                 except Exception:  # noqa: BLE001
                     pass
 
-    def process(self, frame: Frame, screen: tuple[int, int], now: float, source: str = "window") -> dict:
-        if frame.max_brightness() < BLACK_LIMIT:
-            return self._empty_state(
-                "no_image",
-                "La captura del juego sale negra. Poné el juego en Pantalla completa en ventana o en Ventana "
-                "(Opciones → Gráficos → Modo de pantalla) y que no esté minimizado. Si ya está así, apagá "
-                "\"Optimizaciones para juegos en ventana\" en Windows (Configuración → Pantalla → Gráficos).",
-            )
-
+    def process(self, frame: Frame, screen: tuple[int, int], now: float, info: dict | str | None = None) -> dict:
+        # `info` describe cómo se capturó (ver capture_win.py); un texto es solo la fuente.
+        capture = dict(info) if isinstance(info, dict) else {"source": info or "window"}
+        source = capture.get("source", "window")
+        brightness = frame.max_brightness()
         with self._lock:
             self._last_frame = frame
+
+        def diagnostics(reading: HudReading | None = None) -> dict:
+            return {
+                "capture": capture,
+                "size": list(screen),
+                "brightness": brightness,
+                "read_fields": sorted(n for n, f in reading.fields.items() if f.text) if reading else [],
+            }
+
+        def problem(code: str, status: str, message: str, reading: HudReading | None = None) -> dict:
+            state = self._empty_state(status, message)
+            state["screen"] = list(screen)
+            state["problem"] = code
+            state["diagnostics"] = diagnostics(reading)
+            return state
+
+        if capture.get("minimized"):
+            return problem(
+                "minimized",
+                "no_image",
+                "El juego está minimizado. Volvé a la partida: la lectura sigue sola.",
+            )
+        if brightness < BLACK_LIMIT:
+            tried = "copiando la pantalla y pidiéndole la imagen a la ventana" if capture.get("window_brightness") is not None else "copiando la pantalla"
+            return problem(
+                "black",
+                "no_image",
+                f"Encuentro el juego pero la imagen sale negra (probé {tried}). Pasa con Pantalla completa "
+                "exclusiva: poné Pantalla completa en ventana o Ventana (Opciones → Gráficos → Modo de pantalla). "
+                "Si ya está así, apagá \"Optimizaciones para juegos en ventana\" (Windows: Configuración → "
+                "Pantalla → Gráficos) y reiniciá el juego.",
+            )
+
         reading = read_hud(frame, self.templates)
         if not reading.in_game:
-            # La lectura está calibrada para 1920 × 1080: con otro tamaño se intenta igual (en
-            # Ventana maximizada la barra suele quedar igual), pero si no se ve, se avisa.
             if source == "monitor" and sys.platform == "win32":
                 # No apareció la ventana del juego: se miró la esquina del monitor principal.
-                state = self._empty_state(
-                    "no_game", "No encuentro la ventana de Age of Empires II. Abrí el juego (si ya está abierto, que no esté minimizado)."
+                return problem(
+                    "no_window",
+                    "no_game",
+                    "No encuentro la ventana de Age of Empires II. Abrí el juego; si ya está abierto, que no esté "
+                    "minimizado ni en otro escritorio virtual.",
+                    reading,
                 )
-            elif tuple(screen) != hud.SCREEN_SIZE:
-                state = self._empty_state(
+            if tuple(screen) != hud.SCREEN_SIZE:
+                # La lectura está calibrada para 1920 × 1080: con otro tamaño se intenta igual (en
+                # Ventana maximizada la barra suele quedar igual), pero si no se ve, se avisa.
+                return problem(
+                    "resolution",
                     "unsupported_resolution",
-                    f"El juego se ve en {screen[0]} × {screen[1]} y la lectura funciona en 1920 × 1080. "
-                    "Poné el juego a 1920 × 1080 en Pantalla completa en ventana, o la ventana maximizada "
-                    "en un monitor de 1920 × 1080.",
+                    f"El juego se ve en {screen[0]} × {screen[1]} y la lectura está hecha para 1920 × 1080. "
+                    "Poné el juego a 1920 × 1080 en Pantalla completa en ventana (o la ventana maximizada en un "
+                    "monitor de 1920 × 1080).",
+                    reading,
                 )
-            else:
-                state = self._empty_state("no_game", "No se ve una partida en pantalla.")
-            state["screen"] = list(screen)
-            return state
+            return problem(
+                "no_bar",
+                "no_game",
+                "Veo el juego pero no reconozco la barra de arriba de una partida. Si estás en el menú o cargando, "
+                "es normal. Si estás jugando: revisá que el tamaño de la interfaz del juego esté en el de fábrica "
+                "(Opciones → Interfaz) y mirá la imagen del diagnóstico.",
+                reading,
+            )
 
         clock_field = reading.fields["clock"]
         if clock_field.matches:
@@ -346,6 +396,8 @@ class HudService:
             "age": age_emblem(frame),
             "known_digits": known_digits(self.templates),
             "learned_digits": "".join(sorted({t.label for t in self._learned})),
+            "problem": None,
+            "diagnostics": diagnostics(reading),
             "updated_at": now,
         }
 

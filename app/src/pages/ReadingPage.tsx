@@ -4,14 +4,16 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useApp } from '@/app/appState'
 import { GamePanel } from '@/components/coach/GamePanel'
+import { HudDiagnostics } from '@/components/coach/HudDiagnostics'
 import { HudTeach } from '@/components/coach/HudTeach'
 import { STATUS_LABELS, useHud } from '@/coach/hud'
 import { useOverlaySettings } from '@/coach/store'
 import { formatClock, GAME_SPEEDS } from '@/coach/timing'
 
 const REQUIREMENTS = [
-  'Pantalla en 1920 × 1080 (por ahora es la única resolución con plantillas).',
+  'El juego a 1920 × 1080 (por ahora es la única resolución con plantillas).',
   'El juego en Pantalla completa en ventana o en Ventana (mejor maximizada). En Pantalla completa la captura puede salir negra.',
   'Cualquier monitor: busca la ventana del juego donde esté.',
   'La misma escala de interfaz con la que se tomaron las capturas (si la cambiás, hay que volver a enseñarle los números).',
@@ -22,6 +24,7 @@ const SOURCE_LABELS = { read: 'leído', partial: 'leído en parte', predicted: '
 function LiveTest() {
   const [settings] = useOverlaySettings()
   const [running, setRunning] = useState(false)
+  const { version } = useApp()
   const hud = useHud(running, settings.speed)
   const speed = hud?.clock.speed ? GAME_SPEEDS.find((s) => s.value === hud.clock.speed)?.label ?? String(hud.clock.speed) : null
 
@@ -60,6 +63,10 @@ function LiveTest() {
             ) : null}
             <div className="rounded-lg bg-black/40 p-3 text-white">
               <GamePanel hud={hud} idealVillagers={null} />
+            </div>
+            <div className="border-t pt-3">
+              <h3 className="mb-2 font-heading text-sm font-semibold">Diagnóstico</h3>
+              <HudDiagnostics hud={hud} version={version} />
             </div>
           </>
         )}

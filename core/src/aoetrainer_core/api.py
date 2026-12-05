@@ -7,7 +7,7 @@ from typing import Any, Iterator
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -128,6 +128,13 @@ def create_app(
     @app.get("/hud")
     def hud_state(speed: float | None = Query(None, ge=0.5, le=3.0)) -> dict:
         return hud.snapshot(speed)
+
+    @app.get("/hud/strip.png")
+    async def hud_strip() -> Response:
+        data = await run_in_threadpool(hud.strip_png)
+        if data is None:
+            raise HTTPException(status_code=404, detail="Todavía no hay una captura.")
+        return Response(data, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @app.post("/hud/sample")
     async def hud_sample() -> dict:

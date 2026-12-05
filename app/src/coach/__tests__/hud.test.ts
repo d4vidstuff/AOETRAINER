@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import voicePhrases from '@/data/voice-phrases.json'
 
 import { buildById } from '../builds'
+import { diagnosticsText } from '../hudDiagnostics'
 import { civByKey } from '../gameData'
 import {
   ALERT_CONFIRM_MS,
@@ -295,5 +296,28 @@ describe('sin parpadeos', () => {
     expect(display.update(idle, 2_700).map((a) => a.key)).toEqual(['idle'])
     // Recién después de ALERT_HIDE_MS sin estar activo se va.
     expect(display.update([], 2_700 + ALERT_HIDE_MS + 1)).toEqual([])
+  })
+})
+
+describe('diagnóstico de la lectura', () => {
+  it('arma un texto con el caso, la ventana y lo que leyó', () => {
+    const text = diagnosticsText(
+      hudState({
+        status: 'no_image',
+        problem: 'black',
+        message: 'La imagen sale negra',
+        diagnostics: {
+          capture: { source: 'window', title: 'Age of Empires II: Definitive Edition', process: 'AoE2DE_s.exe', screen_brightness: 0, window_brightness: 3 },
+          size: [1920, 1080],
+          brightness: 3,
+          read_fields: [],
+        },
+      }),
+      '0.1.20',
+    )
+    expect(text).toContain('Estado: no_image (black)')
+    expect(text).toContain('Ventana del juego: sí, "Age of Empires II: Definitive Edition" (AoE2DE_s.exe)')
+    expect(text).toContain('Brillo pidiéndole la imagen a la ventana: 3')
+    expect(text).toContain('Leyó: nada')
   })
 })
