@@ -11,6 +11,8 @@ export type CoreStatus = 'starting' | 'ready' | 'offline'
 export interface OpenReport {
   report: MatchReport
   label: string
+  // false: partida de otro jugador (no se muestra como tuya ni se guarda en el historial).
+  own?: boolean
 }
 
 export interface AppState {

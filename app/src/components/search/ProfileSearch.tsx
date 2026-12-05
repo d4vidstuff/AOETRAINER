@@ -5,14 +5,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { countryName, searchProfiles, type Profile } from '@/lib/search'
 
+import { Flag } from './Flag'
+
 /** Busca perfiles por nombre (no hace falta que sea exacto) y devuelve el elegido. */
 export function ProfileSearch({
   disabled,
   actionLabel,
+  placeholder = 'Nombre en el juego',
   onPick,
 }: {
   disabled: boolean
   actionLabel: string
+  placeholder?: string
   onPick: (profile: Profile) => void
 }) {
   const [query, setQuery] = useState('')
@@ -44,7 +48,7 @@ export function ProfileSearch({
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Nombre en el juego"
+          placeholder={placeholder}
           aria-label="Nombre del jugador"
           disabled={disabled}
           className="h-8"
@@ -61,7 +65,8 @@ export function ProfileSearch({
           {results.map((profile) => (
             <li key={profile.profile_id} className="flex items-center gap-2 border-b px-2.5 py-1.5 last:border-b-0">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1 truncate text-sm">
+                <div className="flex items-center gap-1.5 truncate text-sm">
+                  <Flag code={profile.country} title={countryName(profile.country)} />
                   {profile.clan ? <span className="text-muted-foreground">[{profile.clan}]</span> : null}
                   <span className="truncate">{profile.name}</span>
                   {profile.verified ? <BadgeCheck className="size-3.5 text-primary" aria-label="Verificado" /> : null}
@@ -72,7 +77,15 @@ export function ProfileSearch({
                   {profile.platform ? ` · ${profile.platform}` : ''}
                 </div>
               </div>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onPick(profile)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => {
+                  onPick(profile)
+                  setResults(null)
+                }}
+              >
                 {actionLabel}
               </Button>
             </li>

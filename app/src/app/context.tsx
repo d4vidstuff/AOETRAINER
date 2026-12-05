@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 
 import { AppContext, type AppState, type CoreStatus, type OpenReport } from '@/app/appState'
 import { usePage } from '@/app/navigation'
+import { useAccount } from '@/coach/store'
 import { analyzeCommunityMatch, analyzeReplay, CoreError, waitForCore, type CommunityMatch, type CommunityPlayer } from '@/lib/core'
 import { formatDate } from '@/lib/format'
 import { addToHistory, type HistoryEntry } from '@/lib/history'
@@ -17,6 +18,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updater = useUpdater()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [account] = useAccount()
   const [current, setCurrent] = useState<OpenReport | null>(null)
   const [analyzingMatchId, setAnalyzingMatchId] = useState<number | null>(null)
   const [coachAttachment, setCoachAttachment] = useState<OpenReport | null>(null)
@@ -43,14 +45,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCore((await waitForCore()) ? 'ready' : 'offline')
   }, [])
 
-  const run = useCallback(async (label: string, source: HistoryEntry['source'], task: () => Promise<MatchReport>) => {
+  const run = useCallback(async (label: string, source: HistoryEntry['source'], task: () => Promise<MatchReport>, own = true) => {
     setBusy(true)
     setError(null)
     setCurrent(null)
     try {
       const report = await task()
-      addToHistory({ label, source, report })
-      setCurrent({ report, label })
+      if (own) addToHistory({ label, source, report, own })
+      setCurrent({ report, label, own })
     } catch (caught) {
       setError(caught instanceof CoreError ? caught.message : 'Ocurrió un error inesperado.')
     } finally {
@@ -63,17 +65,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const analyzeMatch = useCallback(
     async (match: CommunityMatch, player: CommunityPlayer) => {
       setAnalyzingMatchId(match.match_id)
+      const own = account.profileId !== null && account.profileId === player.profile_id
       const label = `Partida ${match.match_id} de ${player.name} (${formatDate(match.started_at)})`
-      await run(label, 'community', async () => {
+      await run(
+        label,
+        'community',
+        async () => {
         const report = await analyzeCommunityMatch(match.match_id, player.profile_id)
         // En partidas recientes la replay guarda la ubicación base (por ejemplo "Arena") y el
         // servidor del juego el mapa exacto que se jugó ("Arabian Desert"): se muestra el exacto.
         if (match.map) report.match.map = match.map
         return report
-      })
+        },
+        own,
+      )
       setAnalyzingMatchId(null)
     },
-    [run],
+    [run, account.profileId],
   )
 
   const value = useMemo<AppState>(

@@ -1,6 +1,6 @@
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { Clock, Crown, Swords, TriangleAlert, Users, Wheat } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -47,7 +47,11 @@ function ResultBadge({ player }: { player: PlayerReport }) {
   )
 }
 
+// false cuando la partida es de otro jugador: no se marca a nadie como "Vos".
+const OwnReport = createContext(true)
+
 function PlayerName({ player }: { player: PlayerReport }) {
+  const own = useContext(OwnReport)
   return (
     <span className="inline-flex items-center gap-2">
       <span
@@ -56,7 +60,15 @@ function PlayerName({ player }: { player: PlayerReport }) {
         aria-hidden
       />
       <span className="font-medium">{player.name}</span>
-      {player.is_perspective ? <Badge variant="secondary">Vos</Badge> : null}
+      {player.is_perspective ? (
+        own ? (
+          <Badge variant="secondary">Vos</Badge>
+        ) : (
+          <Badge variant="outline" title="La replay es la que grabó este jugador">
+            Punto de vista
+          </Badge>
+        )
+      ) : null}
       {player.is_ai ? <Badge variant="outline">IA</Badge> : null}
     </span>
   )
@@ -334,8 +346,9 @@ function EcoTechs({ report }: { report: MatchReport }) {
   )
 }
 
-export function ReportView({ report }: { report: MatchReport }) {
+export function ReportView({ report, own = true }: { report: MatchReport; own?: boolean }) {
   return (
+    <OwnReport.Provider value={own}>
     <div className="flex flex-col gap-4">
       {report.data_quality.warnings.map((warning) => (
         <Alert key={warning}>
@@ -350,5 +363,6 @@ export function ReportView({ report }: { report: MatchReport }) {
       <VillagerChart report={report} />
       <EcoTechs report={report} />
     </div>
+    </OwnReport.Provider>
   )
 }

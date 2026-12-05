@@ -30,8 +30,8 @@ export function ReportArea() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              Informe de <span className="font-medium text-foreground">{analysis.current.label}</span> · guardado en el
-              historial
+              Informe de <span className="font-medium text-foreground">{analysis.current.label}</span> ·{' '}
+              {analysis.current.own === false ? 'partida de otro jugador, no se guarda en tu historial' : 'guardado en el historial'}
             </p>
             <div className="flex items-center gap-1">
               <Button variant="outline" size="sm" onClick={() => analysis.current && askCoach(analysis.current)}>
@@ -44,7 +44,7 @@ export function ReportArea() {
               </Button>
             </div>
           </div>
-          <ReportView report={analysis.current.report} />
+          <ReportView report={analysis.current.report} own={analysis.current.own !== false} />
         </div>
       ) : null}
     </>

@@ -36,6 +36,7 @@ import {
   type Region,
   type SearchMatch,
 } from '@/lib/search'
+import { cn } from '@/lib/utils'
 
 type View = 'pros' | 'country' | 'civ' | 'player'
 
@@ -112,25 +113,47 @@ function useSource(enabled: boolean, loadPlayers: (() => Promise<RankedPlayer[]>
   return { source, more }
 }
 
-function PlayerChips({ players, onPick }: { players: RankedPlayer[]; onPick: (player: RankedPlayer) => void }) {
-  if (players.length === 0) return null
+function PlayerList({
+  title,
+  players,
+  loading,
+  selected,
+  onPick,
+}: {
+  title: string
+  players: RankedPlayer[]
+  loading: boolean
+  selected: number | null
+  onPick: (player: RankedPlayer) => void
+}) {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {players.map((player) => (
-        <button
-          key={player.profile_id}
-          type="button"
-          onClick={() => onPick(player)}
-          className="flex items-center gap-1.5 rounded-full border bg-card/60 px-2.5 py-1 text-xs transition-colors hover:border-primary/60 hover:bg-primary/10"
-          title={`Ver solo las partidas de ${player.name}`}
-        >
-          {player.rank ? <span className="text-muted-foreground">#{player.rank}</span> : null}
-          <span className="font-medium">{player.name}</span>
-          <span className="tabular-nums text-primary">{player.rating ?? '—'}</span>
-          <Flag code={player.country} title={countryName(player.country)} />
-        </button>
-      ))}
-    </div>
+    <section className="flex flex-col gap-1">
+      <h3 className="px-1 font-heading text-xs font-semibold tracking-wide text-primary">{title}</h3>
+      {loading && players.length === 0 ? <p className="px-1 text-xs text-muted-foreground">Cargando…</p> : null}
+      {!loading && players.length === 0 ? <p className="px-1 text-xs text-muted-foreground">Sin jugadores.</p> : null}
+      <ul className="flex flex-col">
+        {players.map((player) => (
+          <li key={player.profile_id}>
+            <button
+              type="button"
+              onClick={() => onPick(player)}
+              title={`Ver las partidas de ${player.name}`}
+              className={cn(
+                'flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm transition-colors hover:bg-primary/10',
+                selected === player.profile_id && 'bg-primary/15',
+              )}
+            >
+              <span className="w-7 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
+                {player.rank ? `#${player.rank}` : ''}
+              </span>
+              <Flag code={player.country} title={countryName(player.country)} />
+              <span className="min-w-0 flex-1 truncate">{player.name}</span>
+              <span className="font-medium text-primary tabular-nums">{player.rating ?? '—'}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -257,7 +280,7 @@ export function PlayersPage() {
   }
 
   const description: Record<View, string> = {
-    pros: 'Partidas recientes de los mejores del ranking. Tocá un nombre para ver solo las suyas.',
+    pros: 'Partidas recientes de los mejores del ranking. Tocá un nombre en la lista de la derecha para ver solo las suyas.',
     country: `Los mejores de ${countryName(country)} en el rango de ELO elegido.`,
     civ: selectedCiv
       ? `Partidas recientes de los 40 mejores del ranking (en el ELO elegido) donde alguien jugó con ${selectedCiv.name}.`
@@ -271,7 +294,8 @@ export function PlayersPage() {
     <div className="flex flex-col gap-4" ref={top}>
       <ReportArea />
 
-      <Card>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Partidas online</CardTitle>
           <CardDescription>
@@ -279,6 +303,12 @@ export function PlayersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          <ProfileSearch
+            disabled={!ready}
+            actionLabel="Ver partidas"
+            placeholder="Buscar jugador por nombre (por ejemplo, Hera o TheViper)"
+            onPick={(profile) => void openPlayer(profile)}
+          />
           <Tabs value={view} onValueChange={(next) => setView(next as View)}>
             <TabsList className="flex-wrap">
               <TabsTrigger value="pros">Pros recomendados</TabsTrigger>
@@ -348,11 +378,8 @@ export function PlayersPage() {
 
           <p className="text-sm text-muted-foreground">{description[view]}</p>
 
-          {view === 'pros' ? <PlayerChips players={pros.source.players} onPick={(p) => void openPlayer(p)} /> : null}
-          {view === 'country' ? <PlayerChips players={local.source.players} onPick={(p) => void openPlayer(p)} /> : null}
           {view === 'player' ? (
             <div className="flex flex-col gap-2">
-              <ProfileSearch disabled={!ready} actionLabel="Ver partidas" onPick={(profile) => void openPlayer(profile)} />
               <div className="flex flex-wrap gap-2">
                 {account.profileId && account.name && player?.profile.profile_id !== account.profileId ? (
                   <Button
@@ -428,6 +455,28 @@ export function PlayersPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      <aside className="flex flex-col gap-3 rounded-xl border bg-card/60 p-3 lg:sticky lg:top-0">
+        <div className="px-1">
+          <h2 className="font-heading text-sm font-semibold tracking-wide">Jugadores recomendados</h2>
+          <p className="text-xs text-muted-foreground">Tocá uno para ver sus partidas.</p>
+        </div>
+        <PlayerList
+          title={`Pros · ${LEADERBOARDS.find((l) => l.value === leaderboard)?.label ?? ''}`}
+          players={pros.source.players}
+          loading={pros.source.loading}
+          selected={view === 'player' ? (player?.profile.profile_id ?? null) : null}
+          onPick={(p) => void openPlayer(p)}
+        />
+        <PlayerList
+          title={`Top de ${countryName(country)}`}
+          players={local.source.players}
+          loading={local.source.loading}
+          selected={view === 'player' ? (player?.profile.profile_id ?? null) : null}
+          onPick={(p) => void openPlayer(p)}
+        />
+      </aside>
+      </div>
     </div>
   )
 }

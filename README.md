@@ -116,6 +116,8 @@ Los tiempos ideales son el máximo teórico: aldeanos cada 25 s, frenando el cen
 
 ## Buscador de partidas
 
+Arriba hay un buscador de jugadores por nombre (no hace falta que sea exacto) y a la derecha una lista de **jugadores recomendados** con su bandera y ELO: los mejores del ranking elegido y el top de tu país. Tocar uno muestra sus partidas.
+
 La pestaña **Buscar partidas** carga sola partidas online recientes, en cuatro vistas:
 
 - **Pros recomendados:** los 8 mejores del ranking elegido, con la bandera de su país. Tocar un nombre muestra solo sus partidas.
@@ -123,7 +125,7 @@ La pestaña **Buscar partidas** carga sola partidas online recientes, en cuatro 
 - **Con tu civ:** partidas de los 40 mejores del ranking (dentro del ELO elegido) donde alguien jugó con la civilización elegida; se cargan páginas solas hasta juntar al menos 10.
 - **Buscar jugador:** cualquier perfil por nombre (no hace falta que sea exacto). *Este soy yo* lo guarda como tu cuenta para ver *Mis partidas*.
 
-Filtros: clasificación (mapa aleatorio o guerras imperiales, 1v1 o por equipos), país, civilización (grilla con los escudos), mapa, ELO mínimo y máximo, y región del servidor. Cada partida muestra la bandera y el país del servidor donde se jugó. *Cargar más* trae partidas más viejas. Cada jugador de cada partida tiene su botón **Analizar**: la app baja la replay de los servidores del juego y la analiza desde su punto de vista.
+Filtros: clasificación (mapa aleatorio o guerras imperiales, 1v1 o por equipos), país, civilización (grilla con los escudos), mapa, ELO mínimo y máximo, y región del servidor. Cada partida muestra la bandera y el país del servidor donde se jugó. *Cargar más* trae partidas más viejas. Cada jugador de cada partida tiene su botón **Analizar**: la app baja la replay de los servidores del juego y la analiza desde su punto de vista. Las partidas de otros jugadores no se marcan como tuyas ("Punto de vista" en vez de "Vos") ni se guardan en el historial; solo las de tu cuenta (*Configuración → Tu cuenta*).
 
 - Los rankings y las partidas vienen de la API pública de [aoe2companion](https://www.aoe2companion.com) (`companion.py`); la descarga de replays, de la API comunitaria del juego (`community.py`, documentada por la comunidad en [LibreMatch](https://librematch.github.io/wiki/)). Ninguna es oficial.
 - La API no filtra por civilización, mapa ni región: esos filtros se aplican sobre las partidas cargadas.

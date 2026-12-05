@@ -10,6 +10,8 @@ export interface HistoryEntry {
   source: 'file' | 'community'
   analyzedAt: string
   report: MatchReport
+  // Partida online tuya (las de otros jugadores no se guardan).
+  own?: boolean
 }
 
 export const HISTORY_KEY = 'aoetrainer.history'
@@ -25,7 +27,10 @@ export function readHistory(): HistoryEntry[] {
   try {
     const raw = window.localStorage.getItem(HISTORY_KEY)
     const parsed = raw ? (JSON.parse(raw) as unknown) : []
-    return Array.isArray(parsed) ? (parsed as HistoryEntry[]).filter((e) => e && e.report && e.id) : []
+    // Las partidas online de otros jugadores (analizadas desde el buscador) no son tu historial.
+    return Array.isArray(parsed)
+      ? (parsed as HistoryEntry[]).filter((e) => e && e.report && e.id && (e.source !== 'community' || e.own === true))
+      : []
   } catch {
     return []
   }
