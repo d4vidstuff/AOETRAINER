@@ -29,6 +29,12 @@ STRIP_HEIGHT = 50
 BRIGHT = 200  # píxeles que forman el trazo del texto
 INK = 110  # valores menores no cuentan para la forma (fondo y bordes)
 MAX_CHROMA = 60  # el texto es blanco o gris claro, sin color
+# Balance de blancos: el texto de la barra es blanco puro en una captura normal. Si el más
+# brillante sale más oscuro o teñido (brillo o gamma del juego, perfil de color, filtros de la
+# placa de video, HDR), se lo lleva de vuelta a blanco antes de leer.
+WHITE_SAMPLE = 0.02  # fracción más brillante de las zonas de números que se toma como "blanco"
+MIN_WHITE_REFERENCE = 110  # más oscuro que esto no es texto: no se corrige (menú, carga)
+MAX_GAIN = 2.2
 GRID_W = 6
 GRID_H = 9
 
@@ -80,6 +86,36 @@ class Frame:
         self.channels = 3 if order == "RGB" else 4
         if len(self.data) < width * height * self.channels:
             raise ValueError("La imagen tiene menos datos que su tamaño")
+        # Tablas de corrección por canal (rojo, verde, azul); None = sin corrección.
+        self.gains: tuple[float, float, float] | None = None
+        self._tables: tuple[bytes, bytes, bytes] | None = None
+
+    def calibrate(self, boxes: list[tuple[int, int, int, int]]) -> tuple[float, float, float] | None:
+        """Calcula la corrección de blancos con los píxeles más brillantes de `boxes`."""
+        c = self.channels
+        red, blue = (2, 0) if self.order == "BGRA" else (0, 2)
+        pixels: list[tuple[int, int, int]] = []
+        for x0, y0, x1, y1 in boxes:
+            x1, y1 = min(x1, self.width), min(y1, self.height)
+            for y in range(y0, y1):
+                start = (y * self.width + x0) * c
+                row = self.data[start : start + max(0, x1 - x0) * c]
+                pixels.extend(zip(row[red::c], row[1::c], row[blue::c]))
+        self.gains = None
+        self._tables = None
+        if not pixels:
+            return None
+        pixels.sort(key=lambda p: p[0] + p[1] + p[2], reverse=True)
+        top = pixels[: max(10, int(len(pixels) * WHITE_SAMPLE))]
+        reference = [sum(p[i] for p in top) / len(top) for i in range(3)]
+        if min(reference) < MIN_WHITE_REFERENCE:
+            return None
+        gains = tuple(min(MAX_GAIN, max(1.0, 255 / value)) for value in reference)
+        if all(g < 1.01 for g in gains):
+            return None
+        self.gains = gains  # type: ignore[assignment]
+        self._tables = tuple(bytes(min(255, round(v * g)) for v in range(256)) for g in gains)  # type: ignore[assignment]
+        return self.gains
 
     def whiteness(self, box: tuple[int, int, int, int]) -> list[list[int]]:
         """Brillo de los píxeles sin color (0 si tienen color), por fila."""
@@ -92,8 +128,13 @@ class Frame:
         for y in range(y0, y1):
             start = (y * self.width + x0) * c
             row = self.data[start : start + (x1 - x0) * c]
+            reds, greens, blues = row[red::c], row[1::c], row[blue::c]
+            if self._tables is not None:
+                reds = reds.translate(self._tables[0])
+                greens = greens.translate(self._tables[1])
+                blues = blues.translate(self._tables[2])
             values = []
-            for r, g, b in zip(row[red::c], row[1::c], row[blue::c]):
+            for r, g, b in zip(reds, greens, blues):
                 low = r if r < g else g
                 if b < low:
                     low = b
@@ -361,6 +402,7 @@ class HudReading:
 
 
 def read_hud(frame: Frame, templates: list[Template]) -> HudReading:
+    frame.calibrate([region.box for region in REGIONS])
     fields = {region.name: read_region(frame, region, templates) for region in REGIONS}
     clock_text = fields["clock"].text
     idle_field = fields["idle"]

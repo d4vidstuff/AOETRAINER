@@ -56,6 +56,8 @@ export interface HudDiagnostics {
   }
   size: [number, number]
   brightness: number
+  // Corrección de blancos (rojo, verde, azul) si la captura salía oscura o teñida.
+  white_balance?: [number, number, number] | null
   read_fields: string[]
 }
 

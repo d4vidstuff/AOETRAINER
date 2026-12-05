@@ -16,6 +16,7 @@ export function diagnosticsText(hud: HudState, version: string | null): string {
     c.window_brightness !== undefined ? `Brillo pidiéndole la imagen a la ventana: ${c.window_brightness}` : null,
     c.window_error ? `Error de PrintWindow: ${c.window_error}` : null,
     d ? `Brillo de la imagen: ${d.brightness} (negra si es menor a 25)` : null,
+    d?.white_balance ? `Corrección de color: ${d.white_balance.join(' / ')} (rojo / verde / azul)` : null,
     d ? `Leyó: ${d.read_fields.length ? d.read_fields.join(', ') : 'nada'}` : null,
     `Números conocidos: ${Object.entries(hud.known_digits)
       .map(([k, v]) => `${k} ${v}`)

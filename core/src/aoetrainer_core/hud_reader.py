@@ -304,6 +304,8 @@ class HudService:
                 "capture": capture,
                 "size": list(screen),
                 "brightness": brightness,
+                # Corrección de blancos aplicada (rojo, verde, azul); None si la imagen ya estaba bien.
+                "white_balance": [round(g, 2) for g in frame.gains] if frame.gains else None,
                 "read_fields": sorted(n for n, f in reading.fields.items() if f.text) if reading else [],
             }
 

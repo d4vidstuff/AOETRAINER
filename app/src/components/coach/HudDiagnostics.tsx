@@ -1,9 +1,9 @@
-import { Check, CircleAlert, CircleCheck, Copy } from 'lucide-react'
+import { Check, CircleAlert, CircleCheck, Copy, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { HUD_PROBLEMS, RESOURCE_LABELS, type HudState } from '@/coach/hud'
 import { diagnosticsText } from '@/coach/hudDiagnostics'
-import { coreUrl } from '@/lib/core'
+import { coreUrl, request } from '@/lib/core'
 import { cn } from '@/lib/utils'
 
 const FIELD_LABELS: Record<string, string> = {
@@ -24,6 +24,7 @@ export function HudDiagnostics({ hud, version }: { hud: HudState | null; version
   const [base, setBase] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [image, setImage] = useState(false)
+  const [saved, setSaved] = useState<string | null>(null)
 
   useEffect(() => {
     void coreUrl().then(setBase)
@@ -96,11 +97,30 @@ export function HudDiagnostics({ hud, version }: { hud: HudState | null; version
             {c?.screen_brightness !== undefined ? ` · pantalla ${c.screen_brightness}` : ''}
             {c?.window_brightness !== undefined ? ` · ventana ${c.window_brightness}` : ''}
           </dd>
+          {d.white_balance ? (
+            <>
+              <dt className="text-muted-foreground">Color</dt>
+              <dd>La captura sale más oscura o teñida: se corrige ({d.white_balance.join(' / ')})</dd>
+            </>
+          ) : null}
           <dt className="text-muted-foreground">Leyó</dt>
           <dd>{d.read_fields.length ? d.read_fields.map((f) => FIELD_LABELS[f] ?? f).join(', ') : 'nada'}</dd>
         </dl>
       ) : null}
 
+      <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          void request<{ path: string }>('/hud/sample', { method: 'POST' })
+            .then((result) => setSaved(result.path))
+            .catch((caught: unknown) => setSaved(caught instanceof Error ? caught.message : String(caught)))
+        }}
+        className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs hover:bg-accent"
+      >
+        <Save className="size-3.5" />
+        Guardar la captura en tamaño real
+      </button>
       <button
         type="button"
         onClick={() => {
@@ -109,11 +129,13 @@ export function HudDiagnostics({ hud, version }: { hud: HudState | null; version
             window.setTimeout(() => setCopied(false), 1500)
           })
         }}
-        className="inline-flex items-center gap-1.5 self-start rounded-md border px-2.5 py-1 text-xs hover:bg-accent"
+        className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs hover:bg-accent"
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         {copied ? 'Copiado' : 'Copiar diagnóstico'}
       </button>
+      </div>
+      {saved ? <p className="text-xs break-all text-muted-foreground">Guardada en: {saved}</p> : null}
     </div>
   )
 }

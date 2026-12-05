@@ -602,3 +602,25 @@ def test_each_problem_is_named(tmp_path, monkeypatch):
     assert good["problem"] is None and "wood" in good["diagnostics"]["read_fields"]
     # La imagen del diagnóstico es la última captura.
     assert service.strip_png().startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize(
+    "tint",
+    [(1.0, 1.0, 0.75), (0.65, 0.65, 0.65), (0.9, 0.8, 0.55)],
+    ids=["azul bajo", "más oscuro", "cálido y oscuro"],
+)
+def test_reads_tinted_or_darker_captures(tint):
+    image = Image.open(FIXTURES / "hud-4.png").convert("RGB")
+    channels = [band.point(lambda v, k=k: int(v * k)) for band, k in zip(image.split(), tint)]
+    tinted = Image.merge("RGB", channels)
+    frame = Frame(tinted.width, tinted.height, tinted.tobytes(), "RGB")
+    reading = read_hud(frame, TEMPLATES)
+    assert frame.gains is not None
+    assert reading.in_game
+    assert reading.population == (8, 15) and reading.resources["food"] == 172 and reading.clock_seconds == 173
+
+
+def test_normal_captures_are_not_corrected():
+    frame = load("hud-1.png")
+    read_hud(frame, TEMPLATES)
+    assert frame.gains is None
