@@ -156,12 +156,15 @@ jobs:
           TAG="v$VERSION"
           INSTALLER=$(ls app/src-tauri/target/release/bundle/nsis/*-setup.exe)
           PORTABLE="AOETRAINER_${VERSION}_x64-portable.zip"
+          # Las notas son el mensaje del commit (sin las líneas de firma): la app las
+          # muestra en el aviso de actualización.
+          git log -1 --format=%B "$GITHUB_SHA" | grep -v -E '^(Co-Authored-By|Claude-Session):' > release-notes.md || true
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$INSTALLER" "$PORTABLE" --clobber
           else
             gh release create "$TAG" "$INSTALLER" "$PORTABLE" \
               --target "$GITHUB_SHA" \
               --title "AOETRAINER $VERSION" \
-              --generate-notes \
+              --notes-file release-notes.md \
               --latest
           fi

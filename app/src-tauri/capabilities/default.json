@@ -1,13 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Ventana principal: eventos compartidos y enlaces externos a YouTube y Xbox.",
+  "description": "Ventana principal: eventos compartidos y enlaces externos a YouTube, Xbox y las releases de GitHub.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://www.youtube.com/*" }, { "url": "https://www.xbox.com/*" }]
+      "allow": [{ "url": "https://www.youtube.com/*" }, { "url": "https://www.xbox.com/*" }, { "url": "https://github.com/d4vidstuff/AOETRAINER/*" }]
     }
   ]
 }

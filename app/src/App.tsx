@@ -7,6 +7,7 @@ import { CoachTab } from '@/components/coach/CoachTab'
 import { MatchSearch } from '@/components/MatchSearch'
 import { ReplayDrop } from '@/components/ReplayDrop'
 import { ReportView } from '@/components/ReportView'
+import { UpdateButton, UpdateNotice } from '@/components/UpdateNotice'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,7 @@ import {
 } from '@/lib/core'
 import { formatDate } from '@/lib/format'
 import type { MatchReport } from '@/lib/report'
+import { useUpdater } from '@/lib/useUpdater'
 
 type CoreStatus = 'starting' | 'ready' | 'offline'
 
@@ -39,6 +41,7 @@ export default function App() {
   const [result, setResult] = useState<{ report: MatchReport; fileName: string } | null>(null)
   const [version, setVersion] = useState<string | null>(null)
   const [analyzingMatchId, setAnalyzingMatchId] = useState<number | null>(null)
+  const updater = useUpdater()
 
   useEffect(() => {
     if (!isTauri()) return
@@ -103,9 +106,12 @@ export default function App() {
             </h1>
             <p className="text-sm text-muted-foreground">Coach en vivo y análisis de partidas · Age of Empires II: DE</p>
           </div>
-          <Badge variant={status === 'ready' ? 'secondary' : status === 'offline' ? 'destructive' : 'outline'}>
-            {STATUS_LABEL[status]}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <UpdateButton updater={updater} />
+            <Badge variant={status === 'ready' ? 'secondary' : status === 'offline' ? 'destructive' : 'outline'}>
+              {STATUS_LABEL[status]}
+            </Badge>
+          </div>
         </div>
       </header>
 
@@ -178,6 +184,8 @@ export default function App() {
           </TabsContent>
         </Tabs>
       </main>
+
+      <UpdateNotice updater={updater} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 # Decisiones y supuestos
 
-Última actualización: 2026-12-04
+Última actualización: 2026-12-05
 
 ## Decididas
 
@@ -12,6 +12,7 @@
 
 | Parser de replays | `aoe2rec` primero y `mgz` de respaldo | `mgz` 1.8.51 no lee la versión 68.9 del juego. `aoe2rec` sí, y además decodifica las colas que `mgz` pierde en 62 a 64. Los dos dan resultados idénticos en la 66.x |
 | Fuente de partidas de otros jugadores | API comunitaria (`getRecentMatchHistory`, `getReplayFiles`) | No es oficial: puede cambiar. Está aislada en `community.py` y probada en CI sin bloquear la release |
+| Actualizaciones | La app consulta la API de GitHub y verifica el SHA-256 del instalador que publica GitHub, sin el actualizador firmado de Tauri | No hace falta guardar una clave de firma en los secretos del repo. La confianza es la misma que al bajar el `.exe` a mano desde la release (HTTPS y GitHub). Si más adelante se quiere firma propia, se cambia por `tauri-plugin-updater` |
 | Videos de YouTube | No se analizan | Las replays dan datos exactos; bajar videos de terceros va contra las condiciones de YouTube |
 
 ## Abiertas

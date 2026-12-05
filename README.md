@@ -25,6 +25,13 @@ Cada push a `main` compila la app en GitHub Actions y publica una [release](http
 
 Requiere Windows 10 u 11 con WebView2 (viene con Windows; el instalador lo descarga si falta). La versión instalada se ve junto al nombre de la app.
 
+### Actualizaciones
+
+Al abrir la app, se consulta la última release en GitHub. Si hay una versión nueva, aparece un aviso con las novedades (el mensaje del commit). El botón **Buscar actualizaciones** del encabezado hace la misma consulta a mano.
+
+- **Versión instalada:** *Actualizar ahora* descarga el instalador, comprueba que su tamaño y su SHA-256 coincidan con los que publica GitHub, cierra la app y el núcleo, instala en modo pasivo y vuelve a abrir la app.
+- **Versión portable:** el aviso abre la página de la release para descargar el `.zip` nuevo.
+
 La versión de cada release es `MAYOR.MENOR` de `app/src-tauri/tauri.conf.json` más el número de ejecución del workflow (por ejemplo `v0.1.7`).
 
 ## Estructura
@@ -36,7 +43,7 @@ app/    App de escritorio y overlay: Tauri 2 + React + Tailwind + shadcn/ui
 docs/   Plan y decisiones
 ```
 
-Al abrir la app, Tauri elige un puerto local libre y lanza el núcleo empaquetado (`aoetrainer-core.exe`) como proceso auxiliar. La interfaz le envía la replay por `http://127.0.0.1:<puerto>/analyze`. Todo corre en la computadora; nada sale a internet. Si la app se cierra, el núcleo se cierra solo.
+Al abrir la app, Tauri elige un puerto local libre y lanza el núcleo empaquetado (`aoetrainer-core.exe`) como proceso auxiliar. La interfaz le envía la replay por `http://127.0.0.1:<puerto>/analyze`. El análisis corre en la computadora. Solo salen a internet el buscador de partidas (API comunitaria) y la consulta de actualizaciones (API de GitHub). Si la app se cierra, el núcleo se cierra solo.
 
 ## Desarrollo
 

@@ -4,6 +4,7 @@
 //!   empaquetado con PyInstaller). La interfaz pide la URL del núcleo con `core_url`.
 //!   Al salir, la app termina el núcleo; además, el núcleo se cierra solo si este
 //!   proceso desaparece (recibe `--parent-pid`).
+//! - Al abrir, la interfaz consulta si hay una versión nueva (ver `updater`).
 //! - El overlay es una segunda ventana transparente, sin bordes y siempre encima.
 //!   Los atajos globales (Ctrl+Alt+...) funcionan con el juego en primer plano.
 
@@ -13,6 +14,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
+
+mod updater;
 
 const SIDECAR: &str = "aoetrainer-core";
 const OVERLAY: &str = "overlay";
@@ -38,10 +41,23 @@ fn free_local_port() -> std::io::Result<u16> {
     Ok(listener.local_addr()?.port())
 }
 
+/// Cierra el núcleo. En Windows el ejecutable de PyInstaller lanza un proceso hijo, así
+/// que se cierra el árbol completo: si no, el hijo seguiría usando el archivo un par de
+/// segundos (hasta que su vigilancia note que la app se cerró) y el instalador de una
+/// actualización no podría reemplazarlo.
 fn stop_core(app: &AppHandle) {
     if let Some(core) = app.try_state::<Core>() {
         let child = core.child.lock().ok().and_then(|mut guard| guard.take());
         if let Some(child) = child {
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/PID", &child.pid().to_string(), "/T", "/F"])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .status();
+            }
             let _ = child.kill();
         }
     }
@@ -177,6 +193,7 @@ pub fn run() {
                 .build(),
         )
         .manage(OverlayState::default())
+        .manage(updater::UpdaterState::default())
         .setup(|app| {
             let port = free_local_port()?;
             let (mut events, child) = app
@@ -218,7 +235,9 @@ pub fn run() {
             core_url,
             open_overlay,
             hide_overlay,
-            set_overlay_click_through
+            set_overlay_click_through,
+            updater::check_update,
+            updater::install_update
         ])
         .build(tauri::generate_context!())
         .expect("no se pudo iniciar AOETRAINER");
