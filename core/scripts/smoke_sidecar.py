@@ -71,6 +71,13 @@ def main() -> None:
             assert hud["status"] != "unavailable", hud
         print("OK /hud", hud["status"], hud["screen"], hud["message"])
 
+        # Coach con IA: los datos empaquetados (Modelfile, conocimiento y referencias PRO).
+        coach = request(f"{base}/coach/status", timeout=60)
+        assert coach["model"]["base"].startswith("qwen3:"), coach["model"]
+        assert coach["knowledge"]["sections"] > 50, coach["knowledge"]
+        assert coach["knowledge"]["pro_rows"] > 0, coach["knowledge"]
+        print("OK /coach/status", coach["model"]["base"], coach["knowledge"], "Ollama:", coach["ollama"]["running"])
+
         parent.kill()
         parent.wait()
         code = core.wait(timeout=30)

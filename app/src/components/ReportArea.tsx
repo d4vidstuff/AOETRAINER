@@ -1,4 +1,4 @@
-import { CircleAlert, X } from 'lucide-react'
+import { Bot, CircleAlert, X } from 'lucide-react'
 
 import { useApp } from '@/app/appState'
 import { ReportView } from '@/components/ReportView'
@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 /** Estado del análisis en curso y el informe abierto (compartido entre las páginas de Análisis). */
 export function ReportArea() {
-  const { analysis } = useApp()
+  const { analysis, askCoach } = useApp()
   return (
     <>
       {analysis.error ? (
@@ -33,10 +33,16 @@ export function ReportArea() {
               Informe de <span className="font-medium text-foreground">{analysis.current.label}</span> · guardado en el
               historial
             </p>
-            <Button variant="ghost" size="sm" onClick={analysis.close}>
-              <X data-icon="inline-start" />
-              Cerrar informe
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="sm" onClick={() => analysis.current && askCoach(analysis.current)}>
+                <Bot data-icon="inline-start" />
+                Preguntar al coach
+              </Button>
+              <Button variant="ghost" size="sm" onClick={analysis.close}>
+                <X data-icon="inline-start" />
+                Cerrar informe
+              </Button>
+            </div>
           </div>
           <ReportView report={analysis.current.report} />
         </div>

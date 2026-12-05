@@ -1,4 +1,4 @@
-import { ExternalLink, RefreshCw, RotateCcw, Trash2, Volume2 } from 'lucide-react'
+import { ExternalLink, RefreshCw, RotateCcw, Trash2, UserRound, Volume2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -8,9 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { GameSection, ToggleRow } from '@/components/coach/OverlaySettingsForm'
 import { gameData } from '@/coach/gameData'
 import { openExternal } from '@/coach/native'
-import { DEFAULT_SETTINGS, useOverlaySettings } from '@/coach/store'
+import { DEFAULT_ACCOUNT, DEFAULT_SETTINGS, useAccount, useOverlaySettings } from '@/coach/store'
 import { speak, voiceSupported } from '@/coach/voice'
+import { FilterSelect } from '@/components/search/Filters'
+import { ProfileSearch } from '@/components/search/ProfileSearch'
 import { clearHistory, useHistory } from '@/lib/history'
+import { COUNTRIES, countryName, guessCountry } from '@/lib/search'
 
 const REPO = 'https://github.com/d4vidstuff/AOETRAINER'
 
@@ -57,6 +60,7 @@ export function SettingsPage() {
   const { version, updater, core } = useApp()
   const [settings, setSettings] = useOverlaySettings()
   const history = useHistory()
+  const [account, setAccount] = useAccount()
 
   return (
     <div className="grid items-start gap-4 md:grid-cols-2">
@@ -94,6 +98,43 @@ export function SettingsPage() {
             <Volume2 data-icon="inline-start" />
             Probar la voz
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Tu cuenta</CardTitle>
+          <CardDescription>Para “Mis partidas” y el top de tu país en Buscar partidas.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          {account.profileId ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <UserRound className="size-4 text-primary" />
+                <strong>{account.name}</strong>
+                <span className="text-muted-foreground">ID {account.profileId}</span>
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => setAccount({ ...DEFAULT_ACCOUNT, country: account.country })}>
+                Quitar
+              </Button>
+            </div>
+          ) : (
+            <ProfileSearch
+              disabled={core !== 'ready'}
+              actionLabel="Soy yo"
+              onPick={(profile) =>
+                setAccount({ profileId: profile.profile_id, name: profile.name, country: profile.country ?? account.country })
+              }
+            />
+          )}
+          <FilterSelect
+            id="settings-country"
+            label="Tu país"
+            className="flex flex-col gap-1"
+            value={account.country ?? guessCountry() ?? 'ar'}
+            onChange={(country) => setAccount({ ...account, country })}
+            options={COUNTRIES.map((code) => ({ value: code, label: countryName(code) })).sort((a, b) => a.label.localeCompare(b.label, 'es'))}
+          />
         </CardContent>
       </Card>
 

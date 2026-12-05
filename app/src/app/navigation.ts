@@ -7,6 +7,7 @@ export type PageId =
   | 'strategies'
   | 'overlay'
   | 'reading'
+  | 'coach-ai'
   | 'analyze'
   | 'players'
   | 'history'
@@ -50,6 +51,13 @@ export const PAGES: PageInfo[] = [
     group: 'coach',
   },
   {
+    id: 'coach-ai',
+    title: 'Coach IA',
+    description: 'Preguntale al coach (Qwen 3 4B en tu PC) sobre AoE2, tus partidas y las de los PRO.',
+    icon: 'game/units/125.png',
+    group: 'coach',
+  },
+  {
     id: 'analyze',
     title: 'Analizar replay',
     description: 'Subí una replay y mirá tiempos, aldeanos y tecnologías de cada jugador.',
@@ -58,8 +66,8 @@ export const PAGES: PageInfo[] = [
   },
   {
     id: 'players',
-    title: 'Buscar jugadores',
-    description: 'Buscá las partidas recientes de un jugador y analizalas sin descargar nada a mano.',
+    title: 'Buscar partidas',
+    description: 'Partidas de pros, del top de tu país o con tu civilización, con filtros. Analizalas con un clic.',
     icon: 'game/units/448.png',
     group: 'analysis',
   },

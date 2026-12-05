@@ -195,13 +195,14 @@ def cache_dir() -> Path:
     return Path(base) / "AOETRAINER" / "replays"
 
 
-def download_replay(match_id: int, profile_id: int | None = None) -> bytes:
+def download_replay(match_id: int, profile_id: int | None = None, cache: bool = True) -> bytes:
     """Descarga la replay de una partida, preferentemente la grabada por profile_id.
 
-    Las replays se guardan en disco para no volver a descargarlas.
+    Con `cache`, las replays se guardan en disco para no volver a descargarlas (y el coach
+    las ve como "descargadas por el trainer").
     """
     directory = cache_dir()
-    if profile_id is not None:
+    if cache and profile_id is not None:
         cached = directory / f"{match_id}_{profile_id}.aoe2record"
         if cached.is_file():
             return cached.read_bytes()
@@ -226,9 +227,10 @@ def download_replay(match_id: int, profile_id: int | None = None) -> bytes:
         except (OSError, EOFError) as exc:
             raise CommunityError("La replay descargada está dañada.") from exc
 
-    try:
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / f"{match_id}_{chosen['profile_id']}.aoe2record").write_bytes(data)
-    except OSError:
-        pass  # Sin caché no se pierde nada: solo se vuelve a descargar.
+    if cache:
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / f"{match_id}_{chosen['profile_id']}.aoe2record").write_bytes(data)
+        except OSError:
+            pass  # Sin caché no se pierde nada: solo se vuelve a descargar.
     return data

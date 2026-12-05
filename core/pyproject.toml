@@ -30,6 +30,9 @@ aoetrainer-core = "aoetrainer_core.server:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+aoetrainer_core = ["coach/Modelfile", "coach/*.json", "coach/knowledge/*.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["network: usa la API real del juego (AOETRAINER_NETWORK_TESTS=1)"]

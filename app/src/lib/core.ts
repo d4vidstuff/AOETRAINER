@@ -92,7 +92,7 @@ export interface CommunityMatch {
   replay_profile_ids: number[]
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${await coreUrl()}${path}`, init)
@@ -110,18 +110,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new CoreError(detail)
   }
   return (await response.json()) as T
-}
-
-export async function searchPlayers(name: string): Promise<CommunityPlayer[]> {
-  const body = await request<{ players: CommunityPlayer[] }>(
-    `/community/players?name=${encodeURIComponent(name)}`,
-  )
-  return body.players
-}
-
-export async function playerMatches(profileId: number): Promise<CommunityMatch[]> {
-  const body = await request<{ matches: CommunityMatch[] }>(`/community/players/${profileId}/matches`)
-  return body.matches
 }
 
 export function analyzeCommunityMatch(matchId: number, profileId: number): Promise<MatchReport> {

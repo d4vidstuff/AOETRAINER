@@ -19,6 +19,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const [current, setCurrent] = useState<OpenReport | null>(null)
   const [analyzingMatchId, setAnalyzingMatchId] = useState<number | null>(null)
+  const [coachAttachment, setCoachAttachment] = useState<OpenReport | null>(null)
 
   useEffect(() => {
     if (!isTauri()) return
@@ -96,8 +97,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         },
         close: () => setCurrent(null),
       },
+      coachAttachment,
+      askCoach: (attachment) => {
+        setCoachAttachment(attachment)
+        go('coach-ai')
+      },
+      clearCoachAttachment: () => setCoachAttachment(null),
     }),
-    [page, go, version, core, retryCore, updater, busy, error, current, analyzingMatchId, analyzeFile, analyzeMatch],
+    [page, go, version, core, retryCore, updater, busy, error, current, analyzingMatchId, analyzeFile, analyzeMatch, coachAttachment],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

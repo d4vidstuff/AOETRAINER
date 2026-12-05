@@ -10,6 +10,7 @@ app/src-tauri/binaries/aoetrainer-core-x86_64-pc-windows-msvc.exe
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -66,6 +67,9 @@ def main() -> None:
         # mss elige la implementación de captura según el sistema (mss.windows, ...).
         "--collect-submodules",
         "mss",
+        # Modelfile, conocimiento y referencias PRO del coach con IA.
+        "--add-data",
+        f"{CORE / 'src' / 'aoetrainer_core' / 'coach'}{os.pathsep}aoetrainer_core/coach",
     ]
     if sys.platform == "win32":
         # Sin ventana de consola al lanzarlo desde la app.

@@ -11,6 +11,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { iconUrl } from '@/coach/gameData'
 import { AnalyzePage } from '@/pages/AnalyzePage'
+import { CoachAiPage } from '@/pages/CoachAiPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { HomePage } from '@/pages/HomePage'
 import { OverlayPage } from '@/pages/OverlayPage'
@@ -25,6 +26,7 @@ const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   overlay: OverlayPage,
   reading: ReadingPage,
   analyze: AnalyzePage,
+  'coach-ai': CoachAiPage,
   players: PlayersPage,
   history: HistoryPage,
   settings: SettingsPage,

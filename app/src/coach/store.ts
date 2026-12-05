@@ -186,3 +186,16 @@ export function pushRecent(list: string[], key: string, limit = RECENT_LIMIT): s
 export function toggleFavorite(list: string[], key: string): string[] {
   return list.includes(key) ? list.filter((k) => k !== key) : [...list, key]
 }
+
+/** Tu cuenta del juego: se usa para "Top de tu país" y "Mis partidas" en la búsqueda. */
+export interface Account {
+  profileId: number | null
+  name: string | null
+  country: string | null
+}
+
+export const DEFAULT_ACCOUNT: Account = { profileId: null, name: null, country: null }
+
+export function useAccount() {
+  return useSharedState<Account>('account', DEFAULT_ACCOUNT)
+}

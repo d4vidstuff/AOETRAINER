@@ -2,12 +2,12 @@
 
 Asistente personal para **Age of Empires II: Definitive Edition** (versión Xbox / Microsoft Store en PC), pensado para practicar contra la IA.
 
-Dos partes:
+Tres partes:
 
 1. **Coach en vivo con overlay:** elegís tu civilización (y la del rival) antes de la partida, la app te propone varias estrategias para esa civ y un overlay sobre el juego te guía paso a paso.
 2. **Análisis post-partida:** lee una replay `.aoe2record` (subida o descargada con el buscador de partidas) y muestra tiempos de cada edad, aldeanos encolados, tecnologías de economía y observaciones.
 
-Más adelante, un **coach conversacional** (Claude con *tool use*) que consulta el núcleo en lugar de calcular por su cuenta.
+3. **Coach con IA:** un chat con Qwen 3 4B que corre en tu PC con Ollama y responde con los datos del juego, tus replays y las de los PRO.
 
 ## Estado
 
@@ -30,9 +30,9 @@ Requiere Windows 10 u 11 con WebView2 (viene con Windows; el instalador lo desca
 La ventana principal tiene un menú lateral con iconos del juego:
 
 - **Inicio:** tu próxima partida (civilización, estrategia y rival), la última partida analizada y el estado de la lectura.
-- **Coach en vivo:** *Civilizaciones y estrategias* (buscador, filtros por tipo, favoritas y recientes, builds en línea de tiempo por edad), *Overlay y avisos* (paneles, tamaño, voz y atajos) y *Lectura de la partida* (prueba en vivo y números para enseñarle).
-- **Análisis:** *Analizar replay*, *Buscar jugadores* e *Historial* (las últimas 30 partidas analizadas quedan guardadas en la computadora).
-- **Configuración:** velocidad, voz, actualizaciones, datos guardados y créditos.
+- **Coach en vivo:** *Civilizaciones y estrategias* (buscador, filtros por tipo, favoritas y recientes, builds en línea de tiempo por edad), *Overlay y avisos* (paneles, tamaño, voz y atajos), *Lectura de la partida* (prueba en vivo y números para enseñarle) y *Coach IA* (chat, instalación del modelo, replays y referencias PRO).
+- **Análisis:** *Analizar replay*, *Buscar partidas* e *Historial* (las últimas 30 partidas analizadas quedan guardadas en la computadora).
+- **Configuración:** velocidad, voz, tu cuenta y tu país, actualizaciones, datos guardados y créditos.
 
 En el overlay, cada panel se pliega tocando su título y el alto nunca pasa el de la pantalla.
 
@@ -62,7 +62,7 @@ app/    App de escritorio y overlay: Tauri 2 + React + Tailwind + shadcn/ui
 docs/   Plan y decisiones
 ```
 
-Al abrir la app, Tauri elige un puerto local libre y lanza el núcleo empaquetado (`aoetrainer-core.exe`) como proceso auxiliar. La interfaz le envía la replay por `http://127.0.0.1:<puerto>/analyze`. El análisis corre en la computadora. Solo salen a internet el buscador de partidas (API comunitaria) y la consulta de actualizaciones (API de GitHub). Si la app se cierra, el núcleo se cierra solo.
+Al abrir la app, Tauri elige un puerto local libre y lanza el núcleo empaquetado (`aoetrainer-core.exe`) como proceso auxiliar. La interfaz le envía la replay por `http://127.0.0.1:<puerto>/analyze`. El análisis corre en la computadora. Solo salen a internet el buscador de partidas (aoe2companion y la API comunitaria), la consulta de actualizaciones (API de GitHub) y las descargas que pedís del coach con IA (Ollama y el modelo). El chat con el coach corre en tu PC. Si la app se cierra, el núcleo se cierra solo.
 
 ## Desarrollo
 
@@ -114,11 +114,39 @@ Los tiempos ideales son el máximo teórico: aldeanos cada 25 s, frenando el cen
 
 ## Buscador de partidas
 
-En la pestaña **Buscar partidas** se escribe el nombre exacto de un jugador (con mayúsculas) o su ID de perfil. La app lista sus partidas online recientes y, si el servidor del juego guardó la replay, la descarga y la analiza desde el punto de vista de ese jugador.
+La pestaña **Buscar partidas** carga sola partidas online recientes, en cuatro vistas:
 
-- Usa la API comunitaria del juego (World's Edge Link), documentada por la comunidad en [LibreMatch](https://librematch.github.io/wiki/). No es una API oficial; todo el acceso está en `core/src/aoetrainer_core/community.py` para poder cambiarla si deja de funcionar.
+- **Pros recomendados:** los 8 mejores del ranking elegido. Tocar un nombre muestra solo sus partidas.
+- **Top de tu país:** los 10 mejores de tu país (Argentina por defecto; se cambia en *Configuración → Tu cuenta*) dentro del rango de ELO elegido.
+- **Con tu civ:** partidas de las dos listas anteriores donde alguien jugó con la civilización elegida en el coach.
+- **Buscar jugador:** cualquier perfil por nombre (no hace falta que sea exacto). *Este soy yo* lo guarda como tu cuenta para ver *Mis partidas*.
+
+Filtros: clasificación (mapa aleatorio o guerras imperiales, 1v1 o por equipos), país, región del servidor, civilización, mapa y ELO mínimo y máximo. *Cargar más* trae partidas más viejas. Cada jugador de cada partida tiene su botón **Analizar**: la app baja la replay de los servidores del juego y la analiza desde su punto de vista.
+
+- Los rankings y las partidas vienen de la API pública de [aoe2companion](https://www.aoe2companion.com) (`companion.py`); la descarga de replays, de la API comunitaria del juego (`community.py`, documentada por la comunidad en [LibreMatch](https://librematch.github.io/wiki/)). Ninguna es oficial.
+- La API no filtra por civilización, mapa ni región: esos filtros se aplican sobre las partidas cargadas.
 - Las replays descargadas se guardan en `%LOCALAPPDATA%\AOETRAINER\replays` para no bajarlas dos veces.
 - La duración de la lista es tiempo real; la del informe es tiempo de juego (a velocidad normal corre más rápido).
+
+## Coach con IA
+
+La pestaña **Coach IA** es un chat con *aoe2-coach*: Qwen 3 4B (`qwen3:4b-instruct-2507-q4_K_M`) con el prompt y los parámetros del Modelfile en `core/src/aoetrainer_core/coach/Modelfile`. Corre en tu PC con [Ollama](https://ollama.com); el modelo queda en la carpeta de Ollama, aparte de la app.
+
+Instalación desde la misma pestaña:
+
+1. **Ollama:** si no está, la app baja el instalador oficial de la última release de GitHub (comprueba el SHA-256) y lo abre. Si está instalado pero apagado, *Abrir Ollama* lo inicia.
+2. **Modelo (2,5 GB):** solo con una placa de video de **8 GB de VRAM o más** (se lee del registro de Windows, o de `nvidia-smi`). Se baja directo del registro de Ollama a su carpeta de modelos y después se crea *aoe2-coach*. Si ya tenés el modelo base, solo se crea *aoe2-coach*.
+
+Las dos descargas muestran progreso, velocidad y tiempo restante, y se pueden **pausar**, **detener** y **limitar** en KB/s (se retoman donde quedaron).
+
+Qué sabe el coach en cada pregunta (se arma un contexto con lo relevante y se le manda junto con la pregunta):
+
+- **Datos del juego:** bonus, unidades y tecnologías únicas de las 56 civilizaciones, en `coach/knowledge/civilizaciones.md` (generado con `core/scripts/build_knowledge.py`), y fundamentos en `fundamentos.md`.
+- **Tus replays:** las de la carpeta del juego (`Games\Age of Empires 2 DE\<id>\savegame`), las bajadas con el buscador y las de los PRO. Se analizan una vez y quedan guardadas en `%LOCALAPPDATA%\AOETRAINER\library`.
+- **Una partida en particular:** *Preguntar al coach* desde un informe, o elegirla en el chat. Se compara con los PRO métrica por métrica (mejor o peor).
+- **Referencias PRO:** *Actualizar referencias PRO* baja las últimas 5 partidas de cada uno del top 10 en 1v1, las analiza y reescribe `pros.md` y `pros_resumen.json` en `%LOCALAPPDATA%\AOETRAINER` (los que trae la app quedan de respaldo).
+
+Un modelo de 4B se equivoca: los números de los informes y del juego son la fuente; el coach los explica. En una PC sin placa de video las respuestas tardan un par de minutos.
 
 ## Qué mide y qué no
 
@@ -142,7 +170,7 @@ Una replay guarda los comandos de cada jugador, no el estado del juego:
 - Sin inyección de código ni lectura de memoria del juego.
 - El cálculo es determinista; el LLM solo explica.
 - Uso personal, partidas contra IA y práctica. Ranked queda fuera.
-- El overlay no lee el juego: solo muestra lo que vos le indicás con los atajos.
+- El overlay solo mira la barra superior de la pantalla (lo mismo que ves vos); no lee la memoria del juego.
 
 ## Créditos
 
@@ -153,3 +181,5 @@ Una replay guarda los comandos de cada jugador, no el estado del juego:
 - Age of Empires II © Microsoft Corporation. AOETRAINER se creó bajo las [Game Content Usage Rules](https://www.xbox.com/en-US/developers/rules) de Microsoft con recursos de Age of Empires II, y no está respaldado por Microsoft ni afiliado a ella.
 - Replays de prueba: ver [NOTICE](core/tests/fixtures/NOTICE.md).
 - [shadcn/ui](https://ui.shadcn.com) (MIT): componentes de la interfaz.
+- [aoe2companion](https://www.aoe2companion.com): rankings y partidas del buscador.
+- [Qwen 3](https://github.com/QwenLM/Qwen3) (Apache 2.0) y [Ollama](https://ollama.com) (MIT): el coach con IA.

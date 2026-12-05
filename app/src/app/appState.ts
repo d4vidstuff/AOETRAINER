@@ -30,6 +30,10 @@ export interface AppState {
     open: (entry: HistoryEntry) => void
     close: () => void
   }
+  // Partida que se le pasa al coach con IA para preguntarle sobre ella.
+  coachAttachment: OpenReport | null
+  askCoach: (attachment: OpenReport) => void
+  clearCoachAttachment: () => void
 }
 
 export const AppContext = createContext<AppState | null>(null)
