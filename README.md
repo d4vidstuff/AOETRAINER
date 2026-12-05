@@ -25,6 +25,17 @@ Cada push a `main` compila la app en GitHub Actions y publica una [release](http
 
 Requiere Windows 10 u 11 con WebView2 (viene con Windows; el instalador lo descarga si falta). La versión instalada se ve junto al nombre de la app.
 
+### Secciones de la app
+
+La ventana principal tiene un menú lateral con iconos del juego:
+
+- **Inicio:** tu próxima partida (civilización, estrategia y rival), la última partida analizada y el estado de la lectura.
+- **Coach en vivo:** *Civilizaciones y estrategias* (buscador, filtros por tipo, favoritas y recientes, builds en línea de tiempo por edad), *Overlay y avisos* (paneles, tamaño, voz y atajos) y *Lectura de la partida* (prueba en vivo y números para enseñarle).
+- **Análisis:** *Analizar replay*, *Buscar jugadores* e *Historial* (las últimas 30 partidas analizadas quedan guardadas en la computadora).
+- **Configuración:** velocidad, voz, actualizaciones, datos guardados y créditos.
+
+En el overlay, cada panel se pliega tocando su título y el alto nunca pasa el de la pantalla.
+
 ### Lectura de la partida
 
 El núcleo captura la franja superior de la pantalla (1110 × 50 píxeles) cada medio segundo mientras el overlay está abierto y reconoce los números comparando su forma con plantillas. Requisitos: **1920 × 1080** y el juego en **Ventana sin bordes** (en Pantalla completa la captura sale negra; la app lo avisa).

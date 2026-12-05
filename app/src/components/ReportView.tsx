@@ -1,5 +1,6 @@
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
-import { TriangleAlert } from 'lucide-react'
+import { Clock, Crown, Swords, TriangleAlert, Users, Wheat } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -20,8 +21,31 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { CivIcon } from '@/components/coach/GameIcon'
+import { civByName, iconUrl } from '@/coach/gameData'
 import { formatClock, formatDate, playerColor } from '@/lib/format'
+import { mainPlayer } from '@/lib/history'
+import { cn } from '@/lib/utils'
 import { AGE_KEYS, AGE_LABELS, type MatchReport, type PlayerReport } from '@/lib/report'
+
+export function CivLabel({ name, className }: { name: string; className?: string }) {
+  const civ = civByName(name)
+  return (
+    <span className={cn('inline-flex items-center gap-1.5', className)}>
+      {civ ? <CivIcon civ={civ} className="size-6" /> : null}
+      {civ?.name ?? name}
+    </span>
+  )
+}
+
+function ResultBadge({ player }: { player: PlayerReport }) {
+  if (player.winner === null) return <Badge variant="outline">Sin resultado</Badge>
+  return player.winner ? (
+    <Badge className="bg-emerald-600/80 text-white">Ganó</Badge>
+  ) : (
+    <Badge className="bg-red-700/80 text-white">Perdió</Badge>
+  )
+}
 
 function PlayerName({ player }: { player: PlayerReport }) {
   return (
@@ -38,35 +62,79 @@ function PlayerName({ player }: { player: PlayerReport }) {
   )
 }
 
-function resultLabel(player: PlayerReport): string {
-  if (player.winner === null) return 'Sin resultado'
-  return player.winner ? 'Ganó' : 'Perdió'
+function Stat({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border bg-card/60 p-3">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {icon}
+        {label}
+      </span>
+      <span className="text-xl font-semibold tabular-nums">{value}</span>
+      {hint ? <span className="text-[11px] text-muted-foreground">{hint}</span> : null}
+    </div>
+  )
 }
 
 function MatchSummary({ report }: { report: MatchReport }) {
   const { match } = report
-  const items: [string, string][] = [
-    ['Mapa', match.map],
-    ['Duración', formatClock(match.duration_s)],
-    ['Tipo', match.game_type],
-    ...(match.has_ai ? ([['Dificultad de la IA', match.difficulty ?? '—']] as [string, string][]) : []),
-    ['Fecha', formatDate(match.played_at)],
-    ['Versión del juego', String(match.save_version)],
-  ]
+  const me = mainPlayer(report)
+  const rivals = report.players.filter((p) => p !== me)
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Partida</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-          {items.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="font-medium">{value}</dd>
+    <Card className="bg-gradient-to-br from-primary/10 via-card to-card">
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {me ? (
+              <>
+                <span className="font-heading text-xl font-semibold">{me.name}</span>
+                <CivLabel name={me.civilization} className="text-sm text-muted-foreground" />
+                <ResultBadge player={me} />
+              </>
+            ) : null}
+            {rivals.length > 0 ? (
+              <span className="text-sm text-muted-foreground">
+                vs {rivals.map((p) => `${p.name}${p.is_ai ? ' (IA)' : ''}`).join(', ')}
+              </span>
+            ) : null}
+          </div>
+          <div className="text-right text-xs text-muted-foreground">
+            <div>
+              {match.map} · {match.game_type}
+              {match.has_ai && match.difficulty ? ` · IA ${match.difficulty}` : ''}
             </div>
-          ))}
-        </dl>
+            <div>{formatDate(match.played_at)} · versión {match.save_version}</div>
+          </div>
+        </div>
+        {me ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <Stat icon={<Clock className="size-3.5" />} label="Duración" value={formatClock(match.duration_s)} />
+            <Stat
+              icon={<img src={iconUrl('game/ages/feudal.png')} alt="" className="size-3.5" />}
+              label="Llegada a Feudal"
+              value={formatClock(me.ages.feudal.reached_s)}
+              hint={me.ages.feudal.clicked_s !== null ? `clic ${formatClock(me.ages.feudal.clicked_s)}` : undefined}
+            />
+            <Stat
+              icon={<img src={iconUrl('game/ages/castle.png')} alt="" className="size-3.5" />}
+              label="Llegada a Castillos"
+              value={formatClock(me.ages.castle.reached_s)}
+              hint={me.ages.castle.clicked_s !== null ? `clic ${formatClock(me.ages.castle.clicked_s)}` : undefined}
+            />
+            <Stat
+              icon={<Wheat className="size-3.5" />}
+              label="Aldeanos antes de Feudal"
+              value={me.villagers_queued_before_feudal_click !== null ? String(me.villagers_queued_before_feudal_click) : '—'}
+              hint="encolados antes del clic"
+            />
+            <Stat
+              icon={<Users className="size-3.5" />}
+              label="Aldeanos en total"
+              value={me.villagers_queued_total !== null ? String(me.villagers_queued_total) : '—'}
+              hint="encolados en la partida"
+            />
+            <Stat icon={<Swords className="size-3.5" />} label="eAPM" value={me.eapm !== null ? String(me.eapm) : '—'} />
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   )
@@ -81,9 +149,18 @@ function Insights({ report }: { report: MatchReport }) {
         <CardDescription>Hechos de la replay, sin juicios ni objetivos inventados.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ul className="list-disc space-y-1.5 pl-5">
+        <ul className="grid gap-2 md:grid-cols-2">
           {report.insights.map((insight, index) => (
-            <li key={index}>{insight.text}</li>
+            <li key={index} className="flex gap-2.5 rounded-lg border-l-2 border-primary/70 bg-muted/40 px-3 py-2 text-sm">
+              {insight.kind === 'age' ? (
+                <Crown className="mt-0.5 size-4 shrink-0 text-primary" />
+              ) : insight.kind === 'villagers' ? (
+                <Users className="mt-0.5 size-4 shrink-0 text-primary" />
+              ) : (
+                <Wheat className="mt-0.5 size-4 shrink-0 text-primary" />
+              )}
+              <span>{insight.text}</span>
+            </li>
           ))}
         </ul>
       </CardContent>
@@ -130,8 +207,12 @@ function PlayersTable({ report }: { report: MatchReport }) {
                 <TableCell>
                   <PlayerName player={player} />
                 </TableCell>
-                <TableCell>{player.civilization}</TableCell>
-                <TableCell>{resultLabel(player)}</TableCell>
+                <TableCell>
+                  <CivLabel name={player.civilization} />
+                </TableCell>
+                <TableCell>
+                  <ResultBadge player={player} />
+                </TableCell>
                 {AGE_KEYS.map((key) => (
                   <TableCell key={key}>
                     <AgeCell clicked={player.ages[key].clicked_s} reached={player.ages[key].reached_s} />
@@ -253,12 +334,9 @@ function EcoTechs({ report }: { report: MatchReport }) {
   )
 }
 
-export function ReportView({ report, fileName }: { report: MatchReport; fileName: string }) {
+export function ReportView({ report }: { report: MatchReport }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Informe de <span className="font-medium text-foreground">{fileName}</span>
-      </p>
       {report.data_quality.warnings.map((warning) => (
         <Alert key={warning}>
           <TriangleAlert />

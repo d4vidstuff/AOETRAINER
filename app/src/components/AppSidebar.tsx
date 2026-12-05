@@ -1,0 +1,80 @@
+import { PAGE_GROUPS, PAGES } from '@/app/navigation'
+import { useApp } from '@/app/appState'
+import { iconUrl } from '@/coach/gameData'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@/components/ui/sidebar'
+import { cn } from '@/lib/utils'
+
+const CORE_LABEL = { starting: 'Iniciando núcleo…', ready: 'Núcleo listo', offline: 'Núcleo sin conexión' }
+
+export function AppSidebar() {
+  const { page, go, version, core } = useApp()
+  return (
+    <Sidebar collapsible="none" className="h-svh border-r">
+      <SidebarHeader className="px-3 pt-4 pb-2">
+        <div className="flex items-center gap-2.5">
+          <img src="/icon.png" alt="" className="size-9 rounded-md" draggable={false} />
+          <div className="min-w-0">
+            <div className="font-heading text-base font-semibold tracking-wide text-primary">AOETRAINER</div>
+            <div className="text-[11px] text-muted-foreground">Age of Empires II: DE{version ? ` · v${version}` : ''}</div>
+          </div>
+        </div>
+      </SidebarHeader>
+      <SidebarContent>
+        {PAGE_GROUPS.map((group) => (
+          <SidebarGroup key={group.id} className="py-1">
+            {group.label ? <SidebarGroupLabel className="font-heading tracking-wider">{group.label}</SidebarGroupLabel> : null}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {PAGES.filter((p) => p.group === group.id).map((item) => (
+                  <SidebarMenuItem key={item.id}>
+                    <SidebarMenuButton
+                      isActive={page === item.id}
+                      onClick={() => go(item.id)}
+                      className="h-10 gap-2.5 data-[active=true]:text-primary"
+                    >
+                      <img
+                        src={iconUrl(item.icon)}
+                        alt=""
+                        draggable={false}
+                        className={cn(
+                          'size-7 shrink-0 rounded-sm ring-1 ring-black/40 transition-[filter]',
+                          page === item.id ? 'ring-primary/70' : 'opacity-85 saturate-75',
+                        )}
+                      />
+                      <span>{item.title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+      <SidebarFooter className="px-3 pb-3">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span
+            className={cn(
+              'size-2 rounded-full',
+              core === 'ready' && 'bg-emerald-400',
+              core === 'starting' && 'animate-pulse bg-amber-400',
+              core === 'offline' && 'bg-destructive',
+            )}
+            aria-hidden
+          />
+          {CORE_LABEL[core]}
+        </div>
+      </SidebarFooter>
+    </Sidebar>
+  )
+}

@@ -1,0 +1,191 @@
+import { ExternalLink, RefreshCw, RotateCcw, Trash2, Volume2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useState } from 'react'
+
+import { useApp } from '@/app/appState'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { GameSection, ToggleRow } from '@/components/coach/OverlaySettingsForm'
+import { gameData } from '@/coach/gameData'
+import { openExternal } from '@/coach/native'
+import { DEFAULT_SETTINGS, useOverlaySettings } from '@/coach/store'
+import { speak, voiceSupported } from '@/coach/voice'
+import { clearHistory, useHistory } from '@/lib/history'
+
+const REPO = 'https://github.com/d4vidstuff/AOETRAINER'
+
+function ConfirmButton({
+  label,
+  confirmLabel,
+  icon,
+  onConfirm,
+}: {
+  label: string
+  confirmLabel: string
+  icon: ReactNode
+  onConfirm: () => void
+}) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) {
+    return (
+      <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
+        {icon}
+        {label}
+      </Button>
+    )
+  }
+  return (
+    <span className="flex gap-2">
+      <Button
+        size="sm"
+        variant="destructive"
+        onClick={() => {
+          onConfirm()
+          setAsking(false)
+        }}
+      >
+        {confirmLabel}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+        Cancelar
+      </Button>
+    </span>
+  )
+}
+
+export function SettingsPage() {
+  const { version, updater, core } = useApp()
+  const [settings, setSettings] = useOverlaySettings()
+  const history = useHistory()
+
+  return (
+    <div className="grid items-start gap-4 md:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Juego</CardTitle>
+          <CardDescription>Velocidad y margen con el que el coach compara tus tiempos.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <GameSection settings={settings} onChange={setSettings} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Voz</CardTitle>
+          <CardDescription>
+            Usa las voces instaladas en Windows (Configuración → Hora e idioma → Voz). Si tenés una en español, la elige sola.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <ToggleRow
+            id="settings-voice"
+            label="Avisos con voz"
+            checked={settings.voice}
+            onChange={(voice) => setSettings({ ...settings, voice })}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            disabled={!voiceSupported()}
+            onClick={() => speak('Aldeano ocioso.')}
+          >
+            <Volume2 data-icon="inline-start" />
+            Probar la voz
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Actualizaciones</CardTitle>
+          <CardDescription>Al abrir la app se busca una versión nueva y aparece un aviso si la hay.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span>
+              Versión instalada: <strong>{version ? `v${version}` : 'desarrollo'}</strong>
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!updater.supported || updater.phase === 'checking' || updater.phase === 'downloading'}
+              onClick={() => (updater.status?.available ? updater.showNotice() : void updater.check(true))}
+            >
+              <RefreshCw data-icon="inline-start" className={updater.phase === 'checking' ? 'animate-spin' : undefined} />
+              {updater.status?.available
+                ? `Actualizar a v${updater.status.latestVersion}`
+                : updater.phase === 'current'
+                  ? 'Estás al día'
+                  : 'Buscar actualizaciones'}
+            </Button>
+          </div>
+          <Button size="sm" variant="ghost" className="self-start" onClick={() => void openExternal(`${REPO}/releases`)}>
+            <ExternalLink data-icon="inline-start" />
+            Ver todas las versiones
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Datos guardados</CardTitle>
+          <CardDescription>Todo queda en esta computadora.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span>Historial: {history.length} {history.length === 1 ? 'partida' : 'partidas'}</span>
+            <ConfirmButton
+              label="Borrar"
+              confirmLabel="Sí, borrar historial"
+              icon={<Trash2 data-icon="inline-start" />}
+              onConfirm={clearHistory}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span>Configuración del overlay</span>
+            <ConfirmButton
+              label="Restablecer"
+              confirmLabel="Sí, restablecer"
+              icon={<RotateCcw data-icon="inline-start" />}
+              onConfirm={() => setSettings(DEFAULT_SETTINGS)}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Núcleo: {core === 'ready' ? 'funcionando' : core === 'starting' ? 'iniciando' : 'sin conexión'}. Registro en
+            %LOCALAPPDATA%\AOETRAINER\logs.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card className="md:col-span-2">
+        <CardHeader>
+          <CardTitle>Acerca de</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
+          <p>
+            AOETRAINER es un asistente personal para Age of Empires II: Definitive Edition: coach en vivo con overlay y
+            análisis de replays.
+          </p>
+          <p>
+            Age of Empires II © Microsoft Corporation. AOETRAINER se creó bajo las{' '}
+            <button
+              type="button"
+              className="text-primary underline-offset-2 hover:underline"
+              onClick={() => void openExternal('https://www.xbox.com/en-US/developers/rules')}
+            >
+              Game Content Usage Rules
+            </button>{' '}
+            de Microsoft con recursos de Age of Empires II, y no está respaldado por Microsoft ni afiliado a ella. Datos e
+            iconos: aoe2techtree ({gameData.source.commit.slice(0, 7)}).
+          </p>
+          <Button size="sm" variant="ghost" className="self-start" onClick={() => void openExternal(`${REPO}/blob/main/README.md`)}>
+            <ExternalLink data-icon="inline-start" />
+            Código en GitHub
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

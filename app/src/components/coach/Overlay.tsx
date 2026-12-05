@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Ghost,
@@ -19,19 +20,15 @@ import {
   autoStep,
   evaluateAlerts,
   hudClockAvailable,
-  RESOURCE_LABELS,
-  STATUS_LABELS,
   syncClock,
   useHud,
   type Alert,
-  type HudState,
-  type ResourceKey,
 } from '@/coach/hud'
 import { attackAdvice } from '@/coach/counters'
 import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
 import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
 import { fitOverlayWindow, hideOverlay, isDesktop, onClickThroughChange, onHotkey, setClickThrough } from '@/coach/native'
-import { DEFAULT_PROGRESS, useOverlaySettings, useProgress, useSelection } from '@/coach/store'
+import { DEFAULT_PROGRESS, useOverlaySettings, useProgress, useSelection, type PanelKey } from '@/coach/store'
 import { personalize, strategiesFor } from '@/coach/strategies'
 import {
   formatClock,
@@ -50,6 +47,7 @@ import { speak } from '@/coach/voice'
 import { cn } from '@/lib/utils'
 
 import { ResourceSplit } from './BuildParts'
+import { GamePanel } from './GamePanel'
 import { CivIcon, GameIcons, UnitIcon } from './GameIcon'
 import { NativeSelect } from './NativeSelect'
 import { OverlaySettingsForm } from './OverlaySettingsForm'
@@ -75,14 +73,45 @@ function useNow(active: boolean): number {
   return now
 }
 
-function Panel({ title, icon, children, background }: { title: string; icon?: ReactNode; children: ReactNode; background: string }) {
+function Panel({
+  title,
+  icon,
+  children,
+  background,
+  collapsed,
+  onToggle,
+}: {
+  title: string
+  icon?: ReactNode
+  children: ReactNode
+  background: string
+  collapsed?: boolean
+  onToggle?: () => void
+}) {
+  const heading = (
+    <>
+      {icon}
+      <span className="min-w-0 flex-1 truncate text-left">{title}</span>
+      {onToggle ? <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', collapsed && '-rotate-90')} /> : null}
+    </>
+  )
   return (
-    <section className="rounded-lg border border-white/10 p-2.5" style={{ background }}>
-      <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-white/60 uppercase">
-        {icon}
-        {title}
+    <section className="rounded-lg border border-amber-200/15 px-2.5 py-2" style={{ background }}>
+      <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-amber-100/75 uppercase">
+        {onToggle ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={!collapsed}
+            className="flex min-w-0 flex-1 items-center gap-1.5 hover:text-amber-100"
+          >
+            {heading}
+          </button>
+        ) : (
+          heading
+        )}
       </h2>
-      {children}
+      {collapsed ? null : <div className="mt-1.5">{children}</div>}
     </section>
   )
 }
@@ -231,7 +260,14 @@ export function Overlay() {
     return () => observer.disconnect()
   }, [])
 
-  const background = `rgba(10, 10, 12, ${settings.opacity})`
+  const background = `rgba(14, 12, 9, ${settings.opacity})`
+  const collapse = (key: PanelKey) => ({
+    collapsed: Boolean(settings.collapsed[key]),
+    onToggle: () =>
+      setSettings((prev) => ({ ...prev, collapsed: { ...prev.collapsed, [key]: !prev.collapsed[key] } })),
+  })
+  // Que el overlay nunca sea más alto que la pantalla: los paneles se desplazan.
+  const maxPanelsHeight = Math.max(240, (window.screen.availHeight - 80) / settings.scale - 60)
   const strategies = civ ? strategiesFor(civ) : []
 
   const target = step ? step.idealSeconds + settings.tolerance : 0
@@ -264,7 +300,7 @@ export function Overlay() {
       <div className="flex flex-col gap-1.5">
         <header
           data-tauri-drag-region
-          className="flex cursor-move items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5"
+          className="flex cursor-move items-center gap-2 rounded-lg border border-amber-200/25 px-2 py-1.5"
           style={{ background }}
         >
           {civ ? <CivIcon civ={civ} className="pointer-events-none size-6" /> : null}
@@ -319,6 +355,7 @@ export function Overlay() {
           </div>
         ) : null}
 
+        <div className="overlay-scroll flex flex-col gap-1.5 overflow-y-auto" style={{ maxHeight: maxPanelsHeight }}>
         {showSwitcher || !civ || !build ? (
           <Panel title="Civilización y estrategia" background={background}>
             <div className="flex flex-col gap-2">
@@ -355,7 +392,7 @@ export function Overlay() {
         ) : null}
 
         {settings.panels.clock ? (
-          <Panel title="Reloj de partida" background={background}>
+          <Panel title="Reloj de partida" background={background} {...collapse('clock')}>
             <div className="flex items-center gap-2">
               <span className="text-3xl font-semibold tabular-nums">{formatClock(seconds)}</span>
               <div className="ml-auto flex items-center gap-0.5">
@@ -403,13 +440,13 @@ export function Overlay() {
         ) : null}
 
         {settings.panels.game && settings.readGame ? (
-          <Panel title="Partida" background={background}>
+          <Panel title="Partida" background={background} {...collapse('game')}>
             <GamePanel hud={hud} idealVillagers={idealVillagers} />
           </Panel>
         ) : null}
 
         {settings.panels.build && step && civ ? (
-          <Panel title={`Build · paso ${stepIndex + 1} de ${steps.length} · ${AGE_LABELS[step.age]}`} background={background}>
+          <Panel title={`Build · paso ${stepIndex + 1} de ${steps.length} · ${AGE_LABELS[step.age]}`} background={background} {...collapse('build')}>
             <div className="flex flex-col gap-1.5">
               <div className="flex items-start gap-2">
                 <div className="w-10 shrink-0 text-center">
@@ -448,7 +485,7 @@ export function Overlay() {
         ) : null}
 
         {settings.panels.coach && step ? (
-          <Panel title="Coach" background={background}>
+          <Panel title="Coach" background={background} {...collapse('coach')}>
             <ul className="flex flex-col gap-1 text-xs">
               {upcoming.map((event) => {
                 const inSeconds = event.at - seconds
@@ -472,7 +509,7 @@ export function Overlay() {
         ) : null}
 
         {settings.panels.checklist && civ ? (
-          <Panel title={`Checklist · ${AGE_LABELS[age]}`} background={background}>
+          <Panel title={`Checklist · ${AGE_LABELS[age]}`} background={background} {...collapse('checklist')}>
             <ul className="flex flex-col gap-1">
               {currentChecklist.map((item) => {
                 const id = `${item.age}:${item.text}`
@@ -500,7 +537,7 @@ export function Overlay() {
         ) : null}
 
         {settings.panels.attack && civ && advice ? (
-          <Panel title="¿Con qué ataco?" icon={<Swords className="size-3.5" />} background={background}>
+          <Panel title="¿Con qué ataco?" icon={<Swords className="size-3.5" />} background={background} {...collapse('attack')}>
             <div className="mb-2 flex gap-1.5">
               <NativeSelect
                 value={selection.rival ?? ''}
@@ -552,65 +589,8 @@ export function Overlay() {
             ) : null}
           </Panel>
         ) : null}
+        </div>
       </div>
-    </div>
-  )
-}
-
-const RESOURCE_STYLES: Record<ResourceKey, string> = {
-  food: 'bg-red-500/20 text-red-100',
-  wood: 'bg-amber-700/30 text-amber-100',
-  gold: 'bg-yellow-500/20 text-yellow-100',
-  stone: 'bg-slate-400/20 text-slate-100',
-}
-
-function GamePanel({ hud, idealVillagers }: { hud: HudState | null; idealVillagers: number | null }) {
-  if (!hud) return <p className="text-xs text-white/60">Conectando con el núcleo…</p>
-  if (hud.status !== 'reading') {
-    return (
-      <div className="text-xs">
-        <p className="font-medium text-white/90">{STATUS_LABELS[hud.status]}</p>
-        {hud.message ? <p className="mt-0.5 text-white/60">{hud.message}</p> : null}
-      </div>
-    )
-  }
-  const missing =
-    (Object.keys(RESOURCE_LABELS) as ResourceKey[]).some((key) => hud.resources[key] === null) ||
-    hud.population === null ||
-    hud.villagers === null
-  const diff = hud.villagers !== null && idealVillagers !== null ? hud.villagers - idealVillagers : null
-  return (
-    <div className="flex flex-col gap-1.5 text-xs">
-      <div className="grid grid-cols-4 gap-1">
-        {(['food', 'wood', 'gold', 'stone'] as ResourceKey[]).map((key) => (
-          <div key={key} className={cn('rounded px-1.5 py-1 text-center', RESOURCE_STYLES[key])}>
-            <div className="text-[10px] opacity-80">{RESOURCE_LABELS[key]}</div>
-            <div className="font-semibold tabular-nums">{hud.resources[key] ?? '—'}</div>
-            {hud.gatherers[key] !== null ? <div className="text-[10px] opacity-80 tabular-nums">{hud.gatherers[key]} ald.</div> : null}
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span>
-          Población <strong className="tabular-nums">{hud.population ? `${hud.population.current}/${hud.population.cap}` : '—'}</strong>
-        </span>
-        <span>
-          Aldeanos <strong className="tabular-nums">{hud.villagers ?? '—'}</strong>
-          {diff !== null ? (
-            <span className={cn('ml-1 tabular-nums', diff >= 0 ? 'text-emerald-300' : diff >= -2 ? 'text-amber-300' : 'text-red-300')}>
-              ({diff >= 0 ? `+${diff}` : diff} vs ideal)
-            </span>
-          ) : null}
-        </span>
-        <span className={hud.has_idle ? 'font-semibold text-amber-300' : 'text-white/70'}>
-          {hud.has_idle === null ? 'Ociosos —' : hud.has_idle ? 'Hay ociosos' : 'Sin ociosos'}
-        </span>
-      </div>
-      {missing ? (
-        <p className="text-[11px] text-white/50">
-          Algunos números todavía no los conoce (—). Enseñáselos en la app: Coach en vivo → Lectura de la partida.
-        </p>
-      ) : null}
     </div>
   )
 }

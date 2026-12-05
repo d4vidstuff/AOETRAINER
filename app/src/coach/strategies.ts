@@ -110,3 +110,9 @@ export function iconForLine(civ: Civ, key: LineKey): string | null {
   if (!line) return null
   return gameData.units[line.units[0].unit]?.icon ?? null
 }
+
+/** Estrategia elegida con el nombre ya adaptado a la civilización (por ejemplo, Jinete en vez de {heavy_cav}). */
+export function chosenStrategy(civ: Civ | null, buildId: string | null): Strategy | null {
+  if (!civ || !buildId) return null
+  return strategiesFor(civ).find((s) => s.build.id === buildId) ?? null
+}

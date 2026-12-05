@@ -1,11 +1,5 @@
 import type { Split } from '@/coach/builds'
-import type { Civ } from '@/coach/gameData'
-import { AGE_LABELS } from '@/coach/lines'
-import { personalize } from '@/coach/strategies'
-import { formatClock, type TimedStep } from '@/coach/timing'
 import { cn } from '@/lib/utils'
-
-import { GameIcons } from './GameIcon'
 
 const RESOURCES: { key: keyof Split; label: string; className: string }[] = [
   { key: 'food', label: 'Comida', className: 'bg-red-500/20 text-red-200' },
@@ -26,37 +20,5 @@ export function ResourceSplit({ split, className }: { split: Split | undefined; 
         </span>
       ))}
     </span>
-  )
-}
-
-export function BuildStepsList({ steps, civ }: { steps: TimedStep[]; civ: Civ }) {
-  return (
-    <ol className="flex flex-col gap-2">
-      {steps.map((step, index) => {
-        const header = index === 0 || steps[index - 1].age !== step.age ? AGE_LABELS[step.age] : null
-        return (
-          <li key={step.index} className="flex flex-col gap-1">
-            {header ? <span className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{header}</span> : null}
-            <div className="flex items-start gap-3 rounded-lg border p-2">
-              <div className="w-14 shrink-0 text-right">
-                <div className="text-sm font-semibold tabular-nums">{step.villagers}</div>
-                <div className="text-[11px] text-muted-foreground">aldeanos</div>
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <p className="text-sm">{personalize(step.text, civ)}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <GameIcons icons={step.icons} civ={civ} className="size-6" />
-                  <ResourceSplit split={step.split} />
-                </div>
-              </div>
-              <div className="shrink-0 text-right">
-                <div className="text-sm font-medium tabular-nums">{formatClock(step.idealSeconds)}</div>
-                <div className="text-[11px] text-muted-foreground">ideal</div>
-              </div>
-            </div>
-          </li>
-        )
-      })}
-    </ol>
   )
 }

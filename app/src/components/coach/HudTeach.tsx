@@ -145,11 +145,10 @@ export function HudTeach() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Lectura de la partida</CardTitle>
+        <CardTitle>Números por aprender</CardTitle>
         <CardDescription>
-          El overlay lee el reloj, los recursos, la población y los aldeanos ociosos de la barra de arriba del juego.
-          Funciona en 1920 × 1080 con el juego en Ventana sin bordes. El reloj aprende sus números solo; los que no
-          conoce de la barra aparecen acá después de jugar.
+          El reloj aprende sus números solo. Los de la barra que todavía no reconoce aparecen acá después de jugar: decile
+          cuál es cada uno y desde ahí los lee.
         </CardDescription>
         <CardAction>
           <Button variant="ghost" size="sm" onClick={() => void load()}>

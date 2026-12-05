@@ -67,6 +67,12 @@ export function civByKey(key: string | null | undefined): Civ | null {
   return key ? (civIndex.get(key) ?? null) : null
 }
 
+/** Busca por nombre en inglés (como viene en las replays) o en español. */
+export function civByName(name: string): Civ | null {
+  const lower = name.trim().toLowerCase()
+  return civs.find((c) => c.name_en.toLowerCase() === lower || c.name.toLowerCase() === lower) ?? null
+}
+
 export function hasUnit(civ: Civ, unit: string): boolean {
   return civ.units.includes(unit)
 }

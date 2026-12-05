@@ -38,6 +38,8 @@ export interface OverlaySettings {
   autoAdvance: boolean
   voice: boolean
   alerts: Record<AlertKey, boolean>
+  // Paneles plegados (solo se ve el título).
+  collapsed: Partial<Record<PanelKey, boolean>>
 }
 
 export interface GameProgress {
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   autoAdvance: true,
   voice: true,
   alerts: { house: true, idle: true, floating: true, ageUp: true },
+  collapsed: {},
 }
 
 export const DEFAULT_PROGRESS: GameProgress = {
@@ -161,4 +164,25 @@ export function useOverlaySettings() {
 
 export function useProgress() {
   return useSharedState<GameProgress>('progress', DEFAULT_PROGRESS)
+}
+
+const NO_CIVS: string[] = []
+export const RECENT_LIMIT = 6
+
+export function useFavoriteCivs() {
+  return useSharedState<string[]>('favorite-civs', NO_CIVS)
+}
+
+export function useRecentCivs() {
+  return useSharedState<string[]>('recent-civs', NO_CIVS)
+}
+
+/** Pone la civilización primera entre las recientes, sin repetir. */
+export function pushRecent(list: string[], key: string, limit = RECENT_LIMIT): string[] {
+  return [key, ...list.filter((k) => k !== key)].slice(0, limit)
+}
+
+/** Agrega o saca una civilización de las favoritas. */
+export function toggleFavorite(list: string[], key: string): string[] {
+  return list.includes(key) ? list.filter((k) => k !== key) : [...list, key]
 }
