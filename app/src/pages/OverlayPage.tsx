@@ -50,10 +50,10 @@ export function OverlayPage() {
 
       <Alert>
         <Info />
-        <AlertTitle>Jugá en Ventana sin bordes</AlertTitle>
+        <AlertTitle>Jugá en Pantalla completa en ventana</AlertTitle>
         <AlertDescription>
-          En Opciones → Gráficos del juego elegí <strong>Ventana sin bordes</strong>. Se ve igual que pantalla completa, pero
-          deja que el overlay quede encima y que se pueda leer la barra del juego.
+          En Opciones → Gráficos → Modo de pantalla elegí <strong>Pantalla completa en ventana</strong> (o <strong>Ventana</strong>{' '}
+          maximizada), a 1920 × 1080. Así el overlay queda encima y se puede leer la barra del juego, esté en el monitor que esté.
         </AlertDescription>
       </Alert>
 

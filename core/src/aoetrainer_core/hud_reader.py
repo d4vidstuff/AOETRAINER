@@ -27,6 +27,13 @@ from .hud import Frame, HudReading, Template, read_hud, template_to_data, templa
 from .hud_clock import ClockTracker
 from .hud_glyphs import GLYPHS
 
+
+def default_capture() -> Capture:
+    # En Windows se busca la ventana del juego (ver capture_win.py).
+    from .capture_win import default_capture as factory
+
+    return factory()
+
 INTERVAL = 0.5
 IDLE_TIMEOUT = 10.0
 SCREEN_REFRESH = 10.0
@@ -137,13 +144,13 @@ def png_bytes(frame: Frame) -> bytes:
 class HudService:
     def __init__(
         self,
-        capture_factory: Callable[[], Capture] = ScreenCapture,
+        capture_factory: Callable[[], Capture] | None = None,
         clock: Callable[[], float] = time.monotonic,
         directory: Path | None = None,
         interval: float = INTERVAL,
         idle_timeout: float = IDLE_TIMEOUT,
     ) -> None:
-        self._capture_factory = capture_factory
+        self._capture_factory = capture_factory or default_capture
         self._clock = clock
         self._directory = directory or data_dir()
         self._interval = interval
@@ -273,25 +280,29 @@ class HudService:
                     pass
 
     def process(self, frame: Frame, screen: tuple[int, int], now: float) -> dict:
-        if tuple(screen) != hud.SCREEN_SIZE:
-            state = self._empty_state(
-                "unsupported_resolution",
-                f"Por ahora la lectura funciona en 1920 x 1080 y tu pantalla está en {screen[0]} x {screen[1]}.",
-            )
-            state["screen"] = list(screen)
-            return state
         if frame.max_brightness() < BLACK_LIMIT:
             return self._empty_state(
                 "no_image",
-                "La captura sale negra. Con el juego en Pantalla completa no se puede leer: "
-                "cambiá a Ventana sin bordes en Opciones → Gráficos.",
+                "La captura del juego sale negra. Poné el juego en Pantalla completa en ventana o en Ventana "
+                "(Opciones → Gráficos → Modo de pantalla) y que no esté minimizado. Si ya está así, apagá "
+                "\"Optimizaciones para juegos en ventana\" en Windows (Configuración → Pantalla → Gráficos).",
             )
 
         with self._lock:
             self._last_frame = frame
         reading = read_hud(frame, self.templates)
         if not reading.in_game:
-            state = self._empty_state("no_game", "No se ve una partida en pantalla.")
+            # La lectura está calibrada para 1920 × 1080: con otro tamaño se intenta igual (en
+            # Ventana maximizada la barra suele quedar igual), pero si no se ve, se avisa.
+            if tuple(screen) != hud.SCREEN_SIZE:
+                state = self._empty_state(
+                    "unsupported_resolution",
+                    f"El juego se ve en {screen[0]} × {screen[1]} y la lectura funciona en 1920 × 1080. "
+                    "Poné el juego a 1920 × 1080 en Pantalla completa en ventana, o la ventana maximizada "
+                    "en un monitor de 1920 × 1080.",
+                )
+            else:
+                state = self._empty_state("no_game", "No se ve una partida en pantalla.")
             state["screen"] = list(screen)
             return state
 

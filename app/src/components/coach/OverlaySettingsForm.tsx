@@ -79,7 +79,7 @@ export function ReadingSection(props: SectionProps & { detailed?: boolean }) {
       <ToggleRow
         id="read-game"
         label="Leer reloj, recursos y población del juego"
-        description={detailed ? 'Necesita 1920 × 1080 y el juego en Ventana sin bordes.' : undefined}
+        description={detailed ? 'Necesita el juego a 1920 × 1080, en Pantalla completa en ventana o en Ventana maximizada.' : undefined}
         checked={settings.readGame}
         onChange={(checked) => set('readGame', checked)}
       />

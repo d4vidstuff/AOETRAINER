@@ -310,13 +310,28 @@ def test_black_capture_asks_for_borderless_window(tmp_path):
     black = Frame(hud.STRIP_WIDTH, hud.STRIP_HEIGHT, bytes(hud.STRIP_WIDTH * hud.STRIP_HEIGHT * 4))
     state = service.process(black, (1920, 1080), 1.0)
     assert state["status"] == "no_image"
-    assert "Ventana sin bordes" in state["message"]
+    assert "Pantalla completa en ventana" in state["message"]
 
 
-def test_other_resolutions_are_reported(tmp_path):
-    state = new_service(tmp_path).process(load("hud-1.png"), (2560, 1440), 1.0)
+def test_other_window_sizes_are_read_if_the_bar_is_there(tmp_path):
+    # Ventana maximizada (sin la barra de título): la barra del juego queda igual.
+    assert new_service(tmp_path).process(load("hud-1.png"), (1920, 1017), 1.0)["status"] == "reading"
+    canvas = Canvas()
+    canvas.clear((0, 0, hud.STRIP_WIDTH, hud.STRIP_HEIGHT), color=(90, 70, 50))
+    state = new_service(tmp_path).process(canvas.frame(), (2560, 1440), 1.0)
     assert state["status"] == "unsupported_resolution"
-    assert "2560 x 1440" in state["message"]
+    assert "2560 × 1440" in state["message"]
+
+
+def test_game_window_is_recognized():
+    from aoetrainer_core.capture_win import ClientArea, is_game_window, strip_size
+
+    assert is_game_window("Age of Empires II: Definitive Edition", None)
+    assert is_game_window("Cualquier título", r"C:\Games\AoE2DE\AoE2DE_s.exe")
+    assert not is_game_window("AoE2 Trainer by nachito", r"C:\x\AoE2DE_s.exe")
+    assert not is_game_window("Age of Empires II - Wikipedia - Chrome", None)
+    assert strip_size(ClientArea(0, 0, 1920, 1017)) == (hud.STRIP_WIDTH, hud.STRIP_HEIGHT)
+    assert strip_size(ClientArea(0, 0, 800, 30)) == (800, 30)
 
 
 def test_screen_without_a_game(tmp_path):
@@ -496,3 +511,54 @@ def test_age_emblem_of_the_dark_age():
     # Sin nada dibujado (captura negra): no se sabe.
     black = Frame(1110, 50, bytes(1110 * 50 * 3), "RGB")
     assert age_emblem(black) == {"signature": None, "dark": None}
+
+
+def test_game_window_capture_falls_back_to_printwindow_when_black(monkeypatch):
+    import sys
+    import types
+
+    from aoetrainer_core import capture_win
+    from aoetrainer_core.capture_win import ClientArea, GameWindowCapture
+
+    bright = load("hud-1.png")
+    calls = {"grab": [], "print": 0}
+
+    class FakeShot:
+        def __init__(self, frame):
+            self.width, self.height, self.bgra = frame.width, frame.height, frame.data
+
+    class FakeMss:
+        monitors = [{}, {"left": 0, "top": 0, "width": 1920, "height": 1080}]
+
+        def grab(self, region):
+            calls["grab"].append(region)
+            return FakeShot(Frame(region["width"], region["height"], bytes(region["width"] * region["height"] * 4), "BGRA"))
+
+        def close(self):
+            pass
+
+    def fake_print(hwnd, area):
+        calls["print"] += 1
+        return bright
+
+    monkeypatch.setitem(sys.modules, "mss", types.SimpleNamespace(mss=FakeMss))
+    monkeypatch.setattr(capture_win, "_dpi_aware", lambda: None, raising=False)
+    monkeypatch.setattr(capture_win, "find_game_window", lambda: 42, raising=False)
+    monkeypatch.setattr(capture_win, "client_area", lambda hwnd: ClientArea(100, 31, 1920, 1017), raising=False)
+    monkeypatch.setattr(capture_win, "print_window", fake_print, raising=False)
+    monkeypatch.setattr(
+        capture_win, "user32", types.SimpleNamespace(IsWindow=lambda h: True, IsIconic=lambda h: False), raising=False
+    )
+
+    capture = GameWindowCapture()
+    assert capture.source == "window" and capture.size == (1920, 1017)
+    # La copia de pantalla sale negra: pasa a PrintWindow y se queda ahí.
+    assert capture.grab() is bright
+    assert calls["grab"][0] == {"left": 100, "top": 31, "width": hud.STRIP_WIDTH, "height": hud.STRIP_HEIGHT}
+    assert capture.grab() is bright
+    assert len(calls["grab"]) == 1 and calls["print"] == 2
+
+    # Sin ventana del juego: el monitor principal, como antes.
+    monkeypatch.setattr(capture_win, "find_game_window", lambda: None, raising=False)
+    fallback = GameWindowCapture()
+    assert fallback.source == "monitor" and fallback.size == (1920, 1080)

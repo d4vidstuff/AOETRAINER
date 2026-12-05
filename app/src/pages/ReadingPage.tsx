@@ -12,8 +12,8 @@ import { formatClock, GAME_SPEEDS } from '@/coach/timing'
 
 const REQUIREMENTS = [
   'Pantalla en 1920 × 1080 (por ahora es la única resolución con plantillas).',
-  'El juego en Ventana sin bordes: en Pantalla completa la captura sale negra.',
-  'El juego en el monitor principal.',
+  'El juego en Pantalla completa en ventana o en Ventana (mejor maximizada). En Pantalla completa la captura puede salir negra.',
+  'Cualquier monitor: busca la ventana del juego donde esté.',
   'La misma escala de interfaz con la que se tomaron las capturas (si la cambiás, hay que volver a enseñarle los números).',
 ]
 

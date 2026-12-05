@@ -38,7 +38,7 @@ En el overlay, cada panel se pliega tocando su título, se cambia de lugar arras
 
 ### Lectura de la partida
 
-El núcleo captura la franja superior de la pantalla (1110 × 50 píxeles) cada medio segundo mientras el overlay está abierto y reconoce los números comparando su forma con plantillas. Requisitos: **1920 × 1080** y el juego en **Ventana sin bordes** (en Pantalla completa la captura sale negra; la app lo avisa).
+El núcleo captura la franja superior de la pantalla (1110 × 50 píxeles) cada medio segundo mientras el overlay está abierto y reconoce los números comparando su forma con plantillas. En Windows busca la **ventana del juego** (en cualquier monitor y posición) y captura su barra: primero copiando la pantalla y, si sale negra (pasa en algunas PC con Pantalla completa en ventana), pidiéndole la imagen a la ventana (PrintWindow), que funciona aunque algo la tape. Requisitos: el juego a **1920 × 1080**, en **Pantalla completa en ventana** o en **Ventana** (mejor maximizada; con otro tamaño intenta leer igual y avisa si no puede). En Pantalla completa exclusiva la captura puede salir negra; la app lo avisa.
 
 - **Reloj:** se sincroniza solo, detecta la velocidad y las pausas, y aprende los dígitos que todavía no conoce a partir de la hora que tiene que mostrar.
 - **Barra (recursos, población, aldeanos):** un número que no reconoce queda como "—", nunca se adivina. Esos números se guardan y en *Coach en vivo → Lectura de la partida* se le dice cuál es cada uno.
@@ -93,7 +93,7 @@ En la pestaña **Coach en vivo**:
 
 1. Elegí tu civilización. La app muestra sus bonus oficiales, su unidad única y entre 3 y 9 estrategias ordenadas según el tipo de civilización, sus bonus y lo que tiene en su árbol (por ejemplo, los aztecas no ven "Exploradores" porque no tienen establo, y sí "Exploradores águila").
 2. Elegí el rival (opcional) y una estrategia. Cada estrategia trae los pasos con iconos del juego, los tiempos ideales y un botón para buscar videos en YouTube.
-3. Abrí el overlay. Para que quede encima del juego, jugá en **Ventana sin bordes** (Opciones → Gráficos).
+3. Abrí el overlay. Para que quede encima del juego, jugá en **Pantalla completa en ventana** o en **Ventana** (Opciones → Gráficos → Modo de pantalla).
 
 Paneles del overlay (cada uno se activa o desactiva; el tamaño y la opacidad se ajustan):
 
