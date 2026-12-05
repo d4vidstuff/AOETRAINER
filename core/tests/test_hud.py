@@ -562,3 +562,13 @@ def test_game_window_capture_falls_back_to_printwindow_when_black(monkeypatch):
     monkeypatch.setattr(capture_win, "find_game_window", lambda: None, raising=False)
     fallback = GameWindowCapture()
     assert fallback.source == "monitor" and fallback.size == (1920, 1080)
+
+
+def test_missing_game_window_is_explained(tmp_path, monkeypatch):
+    import sys
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    canvas = Canvas()
+    canvas.clear((0, 0, hud.STRIP_WIDTH, hud.STRIP_HEIGHT), color=(90, 70, 50))
+    state = new_service(tmp_path).process(canvas.frame(), (1024, 768), 1.0, "monitor")
+    assert state["status"] == "no_game" and "ventana de Age of Empires II" in state["message"]

@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import struct
+import sys
 import threading
 import time
 import zlib
@@ -265,7 +266,7 @@ class HudService:
                         capture = self._capture_factory()
                         opened_at = now
                     frame = capture.grab()
-                    state = self.process(frame, capture.size, now)
+                    state = self.process(frame, capture.size, now, getattr(capture, "source", "window"))
                 except Exception as exc:  # noqa: BLE001 - la captura no debe tirar el núcleo
                     capture = None
                     state = self._empty_state("unavailable", f"No se pudo capturar la pantalla: {exc}")
@@ -279,7 +280,7 @@ class HudService:
                 except Exception:  # noqa: BLE001
                     pass
 
-    def process(self, frame: Frame, screen: tuple[int, int], now: float) -> dict:
+    def process(self, frame: Frame, screen: tuple[int, int], now: float, source: str = "window") -> dict:
         if frame.max_brightness() < BLACK_LIMIT:
             return self._empty_state(
                 "no_image",
@@ -294,7 +295,12 @@ class HudService:
         if not reading.in_game:
             # La lectura está calibrada para 1920 × 1080: con otro tamaño se intenta igual (en
             # Ventana maximizada la barra suele quedar igual), pero si no se ve, se avisa.
-            if tuple(screen) != hud.SCREEN_SIZE:
+            if source == "monitor" and sys.platform == "win32":
+                # No apareció la ventana del juego: se miró la esquina del monitor principal.
+                state = self._empty_state(
+                    "no_game", "No encuentro la ventana de Age of Empires II. Abrí el juego (si ya está abierto, que no esté minimizado)."
+                )
+            elif tuple(screen) != hud.SCREEN_SIZE:
                 state = self._empty_state(
                     "unsupported_resolution",
                     f"El juego se ve en {screen[0]} × {screen[1]} y la lectura funciona en 1920 × 1080. "
