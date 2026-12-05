@@ -85,8 +85,11 @@ fn ensure_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     builder.build()
 }
 
+// Los comandos que pueden crear la ventana del overlay son async: en Windows, crear una
+// ventana desde un comando sincrónico o desde un manejador de eventos la cuelga
+// (la ventana queda en blanco y "No responde"). Ver la documentación de WebviewWindowBuilder.
 #[tauri::command]
-fn open_overlay(app: AppHandle) -> Result<(), String> {
+async fn open_overlay(app: AppHandle) -> Result<(), String> {
     let window = ensure_overlay(&app).map_err(|e| e.to_string())?;
     window.show().map_err(|e| e.to_string())?;
     Ok(())
@@ -113,7 +116,7 @@ fn apply_click_through(app: &AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn set_overlay_click_through(app: AppHandle, enabled: bool) -> Result<(), String> {
+async fn set_overlay_click_through(app: AppHandle, enabled: bool) -> Result<(), String> {
     apply_click_through(&app, enabled)
 }
 
@@ -157,13 +160,20 @@ fn setup_hotkeys(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                     return;
                 };
                 match *action {
-                    "toggle-overlay" => toggle_overlay_visibility(app),
+                    // Pueden crear la ventana: se hace fuera del manejador (ver open_overlay).
+                    "toggle-overlay" => {
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move { toggle_overlay_visibility(&app) });
+                    }
                     "toggle-ghost" => {
-                        let current = app
-                            .try_state::<OverlayState>()
-                            .and_then(|state| state.click_through.lock().ok().map(|flag| *flag))
-                            .unwrap_or(false);
-                        let _ = apply_click_through(app, !current);
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let current = app
+                                .try_state::<OverlayState>()
+                                .and_then(|state| state.click_through.lock().ok().map(|flag| *flag))
+                                .unwrap_or(false);
+                            let _ = apply_click_through(&app, !current);
+                        });
                     }
                     other => {
                         let _ = app.emit_to(OVERLAY, "overlay-hotkey", other);
