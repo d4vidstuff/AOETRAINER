@@ -1,0 +1,465 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  Ghost,
+  Pause,
+  Play,
+  RotateCcw,
+  Settings2,
+  Shuffle,
+  Swords,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+
+import { Checkbox } from '@/components/ui/checkbox'
+import { buildById, GENERAL_CHECKLIST } from '@/coach/builds'
+import { attackAdvice } from '@/coach/counters'
+import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
+import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
+import { fitOverlayWindow, hideOverlay, isDesktop, onClickThroughChange, onHotkey, setClickThrough } from '@/coach/native'
+import { DEFAULT_PROGRESS, useOverlaySettings, useProgress, useSelection } from '@/coach/store'
+import { personalize, strategiesFor } from '@/coach/strategies'
+import {
+  formatClock,
+  gameSeconds,
+  idealVillagersAt,
+  pauseClock,
+  resetClock,
+  setClock,
+  setSpeed,
+  startClock,
+  tcEventSeconds,
+  timeline,
+} from '@/coach/timing'
+import { cn } from '@/lib/utils'
+
+import { ResourceSplit } from './BuildParts'
+import { CivIcon, GameIcons, UnitIcon } from './GameIcon'
+import { NativeSelect } from './NativeSelect'
+import { OverlaySettingsForm } from './OverlaySettingsForm'
+
+const CIV_OPTIONS = civs.map((civ) => ({ value: civ.key, label: civ.name }))
+
+const TC_LABELS = {
+  loom: 'Telar',
+  feudal_age: 'Clic a Feudal',
+  castle_age: 'Clic a Castillos',
+  imperial_age: 'Clic a Imperial',
+  wheelbarrow: 'Carretilla',
+  hand_cart: 'Carro de mano',
+} as const
+
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return
+    const id = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(id)
+  }, [active])
+  return now
+}
+
+function Panel({ title, icon, children, background }: { title: string; icon?: ReactNode; children: ReactNode; background: string }) {
+  return (
+    <section className="rounded-lg border border-white/10 p-2.5" style={{ background }}>
+      <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-white/60 uppercase">
+        {icon}
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+function IconButton({ label, onClick, children, active }: { label: string; onClick: () => void; children: ReactNode; active?: boolean }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        'inline-flex size-7 items-center justify-center rounded-md text-white/80 hover:bg-white/15 hover:text-white',
+        active && 'bg-white/20 text-white',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+export function Overlay() {
+  const [selection, setSelection] = useSelection()
+  const [settings, setSettings] = useOverlaySettings()
+  const [progress, setProgress] = useProgress()
+  const [showSettings, setShowSettings] = useState(false)
+  const [showSwitcher, setShowSwitcher] = useState(false)
+  const [ghost, setGhost] = useState(false)
+  const now = useNow(progress.clock.running)
+
+  const civ = civByKey(selection.civ)
+  const rival = civByKey(selection.rival)
+  const build = buildById(selection.build)
+  const steps = useMemo(() => (civ && build ? timeline(build, civ.start_villagers) : []), [civ, build])
+  const stepIndex = Math.min(progress.step, Math.max(0, steps.length - 1))
+  const step = steps[stepIndex]
+  const next = steps[stepIndex + 1]
+  const seconds = gameSeconds(progress.clock, now)
+  const age: Age = progress.ageOverride ?? step?.age ?? 'dark'
+
+  // Fondo transparente: solo los paneles se ven.
+  useEffect(() => {
+    document.documentElement.classList.add('overlay-window')
+    return () => document.documentElement.classList.remove('overlay-window')
+  }, [])
+
+  // La velocidad del reloj sigue a la configuración.
+  useEffect(() => {
+    if (progress.clock.speed !== settings.speed) {
+      setProgress((prev) => ({ ...prev, clock: setSpeed(prev.clock, settings.speed, Date.now()) }))
+    }
+  }, [settings.speed, progress.clock.speed, setProgress])
+
+  const toggleClock = useCallback(() => {
+    setProgress((prev) => ({
+      ...prev,
+      clock: prev.clock.running ? pauseClock(prev.clock, Date.now()) : startClock(prev.clock, Date.now()),
+    }))
+  }, [setProgress])
+
+  const moveStep = useCallback(
+    (delta: number) => {
+      setProgress((prev) => ({ ...prev, step: Math.max(0, Math.min(steps.length - 1, prev.step + delta)), ageOverride: null }))
+    },
+    [setProgress, steps.length],
+  )
+
+  const resetGame = useCallback(() => {
+    setProgress((prev) => ({ ...DEFAULT_PROGRESS, clock: resetClock(prev.clock) }))
+  }, [setProgress])
+
+  const scaleBy = useCallback(
+    (delta: number) => setSettings((prev) => ({ ...prev, scale: Math.min(2, Math.max(0.7, Math.round((prev.scale + delta) * 100) / 100)) })),
+    [setSettings],
+  )
+
+  useEffect(
+    () =>
+      onHotkey((action) => {
+        if (action === 'toggle-clock') toggleClock()
+        else if (action === 'next-step') moveStep(1)
+        else if (action === 'prev-step') moveStep(-1)
+        else if (action === 'reset') resetGame()
+        else if (action === 'scale-up') scaleBy(0.1)
+        else if (action === 'scale-down') scaleBy(-0.1)
+      }),
+    [toggleClock, moveStep, resetGame, scaleBy],
+  )
+
+  useEffect(() => onClickThroughChange(setGhost), [])
+
+  // La ventana se ajusta al contenido (incluido el zoom).
+  const rootRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = rootRef.current
+    if (!element) return
+    const observer = new ResizeObserver(() => {
+      const rect = element.getBoundingClientRect()
+      void fitOverlayWindow(rect.width, rect.height)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  const background = `rgba(10, 10, 12, ${settings.opacity})`
+  const strategies = civ ? strategiesFor(civ) : []
+
+  const target = step ? step.idealSeconds + settings.tolerance : 0
+  const remaining = target - seconds
+  const status = !step
+    ? null
+    : remaining >= 0
+      ? { text: `A tiempo · quedan ${formatClock(remaining)}`, className: 'text-emerald-300' }
+      : remaining > -30
+        ? { text: `Atrasado ${formatClock(-remaining)}`, className: 'text-amber-300' }
+        : { text: `Atrasado ${formatClock(-remaining)}`, className: 'text-red-300' }
+
+  const idealVillagers = steps.length > 0 && civ ? idealVillagersAt(steps, civ.start_villagers, seconds) : null
+  const upcoming = steps
+    .slice(stepIndex)
+    .filter((s) => s.tc)
+    .slice(0, 2)
+    .map((s) => ({ label: TC_LABELS[s.tc!], at: s.idealSeconds + settings.tolerance, duration: tcEventSeconds(s.tc!) }))
+
+  const checklist = [...GENERAL_CHECKLIST, ...(build?.checklist ?? [])].filter((item) => ageAtLeast(age, item.age))
+  const currentChecklist = checklist.filter((item) => item.age === age || !progress.checked.includes(`${item.age}:${item.text}`))
+  const advice = civ ? attackAdvice(civ, rival, age) : null
+
+  return (
+    <div
+      ref={rootRef}
+      className="w-[340px] p-1 text-white select-none"
+      style={{ zoom: settings.scale } as CSSProperties}
+    >
+      <div className="flex flex-col gap-1.5">
+        <header
+          data-tauri-drag-region
+          className="flex cursor-move items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5"
+          style={{ background }}
+        >
+          {civ ? <CivIcon civ={civ} className="pointer-events-none size-6" /> : null}
+          <div data-tauri-drag-region className="min-w-0 flex-1">
+            <div data-tauri-drag-region className="truncate text-xs font-semibold">
+              {civ ? civ.name : 'AOETRAINER'}
+            </div>
+            <div data-tauri-drag-region className="truncate text-[11px] text-white/60">
+              {build && civ ? personalize(build.name, civ) : 'Elegí civilización y estrategia'}
+            </div>
+          </div>
+          <IconButton label="Cambiar civilización o estrategia" onClick={() => setShowSwitcher((v) => !v)} active={showSwitcher}>
+            <Shuffle className="size-4" />
+          </IconButton>
+          <IconButton label="Configuración" onClick={() => setShowSettings((v) => !v)} active={showSettings}>
+            <Settings2 className="size-4" />
+          </IconButton>
+          {isDesktop ? (
+            <>
+              <IconButton label="Modo fantasma (Ctrl+Alt+F)" onClick={() => void setClickThrough(!ghost)} active={ghost}>
+                <Ghost className="size-4" />
+              </IconButton>
+              <IconButton label="Ocultar (Ctrl+Alt+O)" onClick={() => void hideOverlay()}>
+                <X className="size-4" />
+              </IconButton>
+            </>
+          ) : null}
+        </header>
+
+        {ghost ? (
+          <div className="rounded-md px-2 py-1 text-[11px] text-white/80" style={{ background }}>
+            Modo fantasma: los clics pasan al juego. Ctrl+Alt+F para salir.
+          </div>
+        ) : null}
+
+        {showSwitcher || !civ || !build ? (
+          <Panel title="Civilización y estrategia" background={background}>
+            <div className="flex flex-col gap-2">
+              <NativeSelect
+                value={selection.civ ?? ''}
+                onChange={(key) => {
+                  const nextCiv = civByKey(key)
+                  const options = nextCiv ? strategiesFor(nextCiv) : []
+                  setSelection({ ...selection, civ: key, build: options[0]?.build.id ?? null })
+                  setProgress((prev) => ({ ...prev, step: 0 }))
+                }}
+                options={[{ value: '', label: 'Tu civilización…' }, ...CIV_OPTIONS]}
+                ariaLabel="Tu civilización"
+              />
+              {civ ? (
+                <NativeSelect
+                  value={selection.build ?? ''}
+                  onChange={(id) => {
+                    setSelection({ ...selection, build: id || null })
+                    setProgress((prev) => ({ ...prev, step: 0 }))
+                  }}
+                  options={[{ value: '', label: 'Estrategia…' }, ...strategies.map((s) => ({ value: s.build.id, label: s.name }))]}
+                  ariaLabel="Estrategia"
+                />
+              ) : null}
+            </div>
+          </Panel>
+        ) : null}
+
+        {showSettings ? (
+          <Panel title="Configuración" background={background}>
+            <OverlaySettingsForm settings={settings} onChange={setSettings} compact native />
+          </Panel>
+        ) : null}
+
+        {settings.panels.clock ? (
+          <Panel title="Reloj de partida" background={background}>
+            <div className="flex items-center gap-2">
+              <span className="text-3xl font-semibold tabular-nums">{formatClock(seconds)}</span>
+              <div className="ml-auto flex items-center gap-0.5">
+                <IconButton label="-10 s" onClick={() => setProgress((p) => ({ ...p, clock: setClock(p.clock, gameSeconds(p.clock, Date.now()) - 10, Date.now()) }))}>
+                  <span className="text-[11px]">-10</span>
+                </IconButton>
+                <IconButton label="+10 s" onClick={() => setProgress((p) => ({ ...p, clock: setClock(p.clock, gameSeconds(p.clock, Date.now()) + 10, Date.now()) }))}>
+                  <span className="text-[11px]">+10</span>
+                </IconButton>
+                <IconButton label={progress.clock.running ? 'Pausar (Ctrl+Alt+Espacio)' : 'Iniciar (Ctrl+Alt+Espacio)'} onClick={toggleClock}>
+                  {progress.clock.running ? <Pause className="size-4" /> : <Play className="size-4" />}
+                </IconButton>
+                <IconButton label="Reiniciar partida (Ctrl+Alt+R)" onClick={resetGame}>
+                  <RotateCcw className="size-4" />
+                </IconButton>
+              </div>
+            </div>
+            {idealVillagers !== null ? (
+              <div className="mt-1 flex items-center gap-2 text-xs text-white/80">
+                <UnitIcon unit="villager" className="size-5" />
+                <span>
+                  Aldeanos ideales ahora: <strong className="tabular-nums">{idealVillagers}</strong>
+                </span>
+                <div className="ml-auto h-1.5 w-20 overflow-hidden rounded bg-white/15" title="Ritmo de producción: un aldeano cada 25 s">
+                  <div
+                    className="h-full bg-emerald-400"
+                    style={{ width: `${((seconds % VILLAGER_TRAIN_SECONDS) / VILLAGER_TRAIN_SECONDS) * 100}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
+            {!progress.clock.running && seconds === 0 ? (
+              <p className="mt-1 text-[11px] text-white/60">Iniciá el reloj cuando empiece la partida (Ctrl+Alt+Espacio).</p>
+            ) : null}
+          </Panel>
+        ) : null}
+
+        {settings.panels.build && step && civ ? (
+          <Panel title={`Build · paso ${stepIndex + 1} de ${steps.length} · ${AGE_LABELS[step.age]}`} background={background}>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-start gap-2">
+                <div className="w-10 shrink-0 text-center">
+                  <div className="text-xl leading-none font-semibold tabular-nums">{step.villagers}</div>
+                  <div className="text-[10px] text-white/60">aldeanos</div>
+                </div>
+                <p className="flex-1 text-[13px] leading-snug">{personalize(step.text, civ)}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <GameIcons icons={step.icons} civ={civ} />
+                <ResourceSplit split={step.split} />
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-white/70">
+                  Objetivo {formatClock(step.idealSeconds + settings.tolerance)}
+                </span>
+                {status ? <span className={cn('font-medium', status.className)}>{status.text}</span> : null}
+              </div>
+              {settings.showNextStep && next ? (
+                <div className="flex items-start gap-2 border-t border-white/10 pt-1.5 text-[11px] text-white/60">
+                  <span className="w-10 shrink-0 text-center tabular-nums">{next.villagers}</span>
+                  <span className="flex-1">Después: {personalize(next.text, civ)}</span>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between">
+                <IconButton label="Paso anterior (Ctrl+Alt+←)" onClick={() => moveStep(-1)}>
+                  <ChevronLeft className="size-4" />
+                </IconButton>
+                <span className="text-[11px] text-white/50">Ctrl+Alt+→ cuando lo termines</span>
+                <IconButton label="Siguiente paso (Ctrl+Alt+→)" onClick={() => moveStep(1)}>
+                  <ChevronRight className="size-4" />
+                </IconButton>
+              </div>
+            </div>
+          </Panel>
+        ) : null}
+
+        {settings.panels.coach && step ? (
+          <Panel title="Coach" background={background}>
+            <ul className="flex flex-col gap-1 text-xs">
+              {upcoming.map((event) => {
+                const inSeconds = event.at - seconds
+                return (
+                  <li key={event.label} className="flex justify-between gap-2">
+                    <span>{event.label}</span>
+                    <span className={cn('tabular-nums', inSeconds < 0 ? 'text-amber-300' : 'text-white/80')}>
+                      {inSeconds >= 0 ? `en ${formatClock(inSeconds)}` : `debía ser hace ${formatClock(-inSeconds)}`}
+                    </span>
+                  </li>
+                )
+              })}
+              {remaining < -60 ? (
+                <li className="text-amber-200">Vas atrasado: no frenes el centro urbano y adelantá casas antes de seguir.</li>
+              ) : null}
+              {age === 'dark' ? <li className="text-white/70">Casa cada 5 aldeanos para no quedar sin población.</li> : null}
+              {age === 'feudal' ? <li className="text-white/70">Explorá la base rival para saber con qué ataca.</li> : null}
+              {ageAtLeast(age, 'castle') ? <li className="text-white/70">Más centros urbanos y mejoras de herrería.</li> : null}
+            </ul>
+          </Panel>
+        ) : null}
+
+        {settings.panels.checklist && civ ? (
+          <Panel title={`Checklist · ${AGE_LABELS[age]}`} background={background}>
+            <ul className="flex flex-col gap-1">
+              {currentChecklist.map((item) => {
+                const id = `${item.age}:${item.text}`
+                const done = progress.checked.includes(id)
+                return (
+                  <li key={id} className="flex items-center gap-2 text-xs">
+                    <Checkbox
+                      checked={done}
+                      onCheckedChange={(checked) =>
+                        setProgress((prev) => ({
+                          ...prev,
+                          checked: checked ? [...prev.checked, id] : prev.checked.filter((x) => x !== id),
+                        }))
+                      }
+                      aria-label={item.text}
+                      className="border-white/40"
+                    />
+                    <GameIcons icons={item.icons} civ={civ} className="size-5" />
+                    <span className={cn('flex-1', done && 'text-white/40 line-through')}>{item.text}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </Panel>
+        ) : null}
+
+        {settings.panels.attack && civ && advice ? (
+          <Panel title="¿Con qué ataco?" icon={<Swords className="size-3.5" />} background={background}>
+            <div className="mb-2 flex gap-1.5">
+              <NativeSelect
+                value={selection.rival ?? ''}
+                onChange={(key) => setSelection({ ...selection, rival: key || null })}
+                options={[{ value: '', label: 'Rival desconocido' }, ...CIV_OPTIONS]}
+                ariaLabel="Civilización rival"
+                className="min-w-0 flex-1"
+              />
+              <NativeSelect
+                value={progress.ageOverride ?? 'auto'}
+                onChange={(value) => setProgress((prev) => ({ ...prev, ageOverride: value === 'auto' ? null : (value as Age) }))}
+                options={[
+                  { value: 'auto', label: `Edad: ${AGE_LABELS[step?.age ?? 'dark']}` },
+                  ...AGES.filter((a) => a !== 'dark').map((a) => ({ value: a, label: AGE_LABELS[a] })),
+                ]}
+                ariaLabel="Edad"
+                className="w-32"
+              />
+            </div>
+            <ol className="flex flex-col gap-1.5">
+              {advice.recommendations.map((rec, index) => (
+                <li key={rec.line} className="flex items-start gap-2 text-xs">
+                  <UnitIcon unit={rec.unit} className="size-8" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">
+                      {index + 1}. {rec.unitLabel}
+                    </div>
+                    {rec.reasons[0] ? <div className="text-white/70">{rec.reasons[0]}</div> : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {advice.threats.length > 0 ? (
+              <div className="mt-2 flex flex-col gap-1 border-t border-white/10 pt-2 text-xs">
+                <span className="text-white/60">Cuidado con:</span>
+                {advice.threats.map((threat) => (
+                  <div key={threat.line} className="flex items-center gap-1.5">
+                    <UnitIcon unit={threat.unit} className="size-6" />
+                    <span className="w-24 truncate text-white/80">{unitName(threat.unit)}</span>
+                    <span className="text-white/60">→</span>
+                    {threat.answers.length > 0 ? (
+                      threat.answers.map((answer) => <UnitIcon key={answer.line} unit={answer.unit} className="size-6" />)
+                    ) : (
+                      <span className="text-white/60">sin respuesta directa en tu árbol</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </Panel>
+        ) : null}
+      </div>
+    </div>
+  )
+}

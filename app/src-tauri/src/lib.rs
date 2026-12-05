@@ -1,22 +1,31 @@
 //! App de escritorio de AOETRAINER.
 //!
-//! Al iniciar, elige un puerto local libre y lanza el núcleo de análisis (sidecar
-//! empaquetado con PyInstaller). La interfaz pide la URL del núcleo con `core_url`.
-//! Al salir, la app termina el núcleo; además, el núcleo se cierra solo si este
-//! proceso desaparece (recibe `--parent-pid`).
+//! - Al iniciar, elige un puerto local libre y lanza el núcleo de análisis (sidecar
+//!   empaquetado con PyInstaller). La interfaz pide la URL del núcleo con `core_url`.
+//!   Al salir, la app termina el núcleo; además, el núcleo se cierra solo si este
+//!   proceso desaparece (recibe `--parent-pid`).
+//! - El overlay es una segunda ventana transparente, sin bordes y siempre encima.
+//!   Los atajos globales (Ctrl+Alt+...) funcionan con el juego en primer plano.
 
 use std::net::TcpListener;
 use std::sync::Mutex;
 
-use tauri::{Manager, RunEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 
 const SIDECAR: &str = "aoetrainer-core";
+const OVERLAY: &str = "overlay";
+const OVERLAY_WIDTH: f64 = 352.0;
 
 struct Core {
     url: String,
     child: Mutex<Option<CommandChild>>,
+}
+
+#[derive(Default)]
+struct OverlayState {
+    click_through: Mutex<bool>,
 }
 
 #[tauri::command]
@@ -29,7 +38,7 @@ fn free_local_port() -> std::io::Result<u16> {
     Ok(listener.local_addr()?.port())
 }
 
-fn stop_core(app: &tauri::AppHandle) {
+fn stop_core(app: &AppHandle) {
     if let Some(core) = app.try_state::<Core>() {
         let child = core.child.lock().ok().and_then(|mut guard| guard.take());
         if let Some(child) = child {
@@ -38,10 +47,136 @@ fn stop_core(app: &tauri::AppHandle) {
     }
 }
 
+fn ensure_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    if let Some(window) = app.get_webview_window(OVERLAY) {
+        return Ok(window);
+    }
+    // La interfaz detecta por la etiqueta de la ventana que tiene que mostrar el overlay.
+    let mut builder = WebviewWindowBuilder::new(app, OVERLAY, WebviewUrl::App("index.html".into()))
+        .title("AOETRAINER · Overlay")
+        .transparent(true)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .inner_size(OVERLAY_WIDTH, 600.0);
+    if let Ok(Some(monitor)) = app.primary_monitor() {
+        let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
+        builder = builder.position((size.width - OVERLAY_WIDTH - 24.0).max(0.0), 96.0);
+    }
+    builder.build()
+}
+
+#[tauri::command]
+fn open_overlay(app: AppHandle) -> Result<(), String> {
+    let window = ensure_overlay(&app).map_err(|e| e.to_string())?;
+    window.show().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn hide_overlay(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(OVERLAY) {
+        window.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn apply_click_through(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    let window = ensure_overlay(app).map_err(|e| e.to_string())?;
+    window.set_ignore_cursor_events(enabled).map_err(|e| e.to_string())?;
+    if let Some(state) = app.try_state::<OverlayState>() {
+        if let Ok(mut flag) = state.click_through.lock() {
+            *flag = enabled;
+        }
+    }
+    let _ = app.emit_to(OVERLAY, "overlay-click-through", enabled);
+    Ok(())
+}
+
+#[tauri::command]
+fn set_overlay_click_through(app: AppHandle, enabled: bool) -> Result<(), String> {
+    apply_click_through(&app, enabled)
+}
+
+fn toggle_overlay_visibility(app: &AppHandle) {
+    match app.get_webview_window(OVERLAY) {
+        Some(window) if window.is_visible().unwrap_or(false) => {
+            let _ = window.hide();
+        }
+        _ => {
+            if let Ok(window) = ensure_overlay(app) {
+                let _ = window.show();
+            }
+        }
+    }
+}
+
+#[cfg(desktop)]
+fn setup_hotkeys(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+    let modifiers = Some(Modifiers::CONTROL | Modifiers::ALT);
+    let bindings: Vec<(Shortcut, &'static str)> = vec![
+        (Shortcut::new(modifiers, Code::Space), "toggle-clock"),
+        (Shortcut::new(modifiers, Code::ArrowRight), "next-step"),
+        (Shortcut::new(modifiers, Code::ArrowLeft), "prev-step"),
+        (Shortcut::new(modifiers, Code::KeyR), "reset"),
+        (Shortcut::new(modifiers, Code::ArrowUp), "scale-up"),
+        (Shortcut::new(modifiers, Code::ArrowDown), "scale-down"),
+        (Shortcut::new(modifiers, Code::KeyO), "toggle-overlay"),
+        (Shortcut::new(modifiers, Code::KeyF), "toggle-ghost"),
+    ];
+    let lookup = bindings.clone();
+
+    app.handle().plugin(
+        tauri_plugin_global_shortcut::Builder::new()
+            .with_handler(move |app, shortcut, event| {
+                if event.state() != ShortcutState::Pressed {
+                    return;
+                }
+                let Some((_, action)) = lookup.iter().find(|(s, _)| s == shortcut) else {
+                    return;
+                };
+                match *action {
+                    "toggle-overlay" => toggle_overlay_visibility(app),
+                    "toggle-ghost" => {
+                        let current = app
+                            .try_state::<OverlayState>()
+                            .and_then(|state| state.click_through.lock().ok().map(|flag| *flag))
+                            .unwrap_or(false);
+                        let _ = apply_click_through(app, !current);
+                    }
+                    other => {
+                        let _ = app.emit_to(OVERLAY, "overlay-hotkey", other);
+                    }
+                }
+            })
+            .build(),
+    )?;
+
+    for (shortcut, action) in &bindings {
+        // Si otro programa ya usa el atajo, la app sigue funcionando sin ese atajo.
+        if let Err(error) = app.global_shortcut().register(*shortcut) {
+            eprintln!("No se pudo registrar el atajo {action}: {error}");
+        }
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(tauri_plugin_window_state::StateFlags::POSITION | tauri_plugin_window_state::StateFlags::SIZE)
+                .build(),
+        )
+        .manage(OverlayState::default())
         .setup(|app| {
             let port = free_local_port()?;
             let (mut events, child) = app
@@ -68,9 +203,23 @@ pub fn run() {
                 url: format!("http://127.0.0.1:{port}"),
                 child: Mutex::new(Some(child)),
             });
+
+            #[cfg(desktop)]
+            setup_hotkeys(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core_url])
+        .on_window_event(|window, event| {
+            // Cerrar la ventana principal cierra también el overlay y la app.
+            if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            core_url,
+            open_overlay,
+            hide_overlay,
+            set_overlay_click_through
+        ])
         .build(tauri::generate_context!())
         .expect("no se pudo iniciar AOETRAINER");
 

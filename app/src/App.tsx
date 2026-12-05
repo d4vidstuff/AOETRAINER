@@ -3,6 +3,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { CoachTab } from '@/components/coach/CoachTab'
 import { MatchSearch } from '@/components/MatchSearch'
 import { ReplayDrop } from '@/components/ReplayDrop'
 import { ReportView } from '@/components/ReportView'
@@ -100,7 +101,7 @@ export default function App() {
               AOETRAINER
               {version ? <span className="ml-2 text-xs font-normal text-muted-foreground">v{version}</span> : null}
             </h1>
-            <p className="text-sm text-muted-foreground">Análisis post-partida · Age of Empires II: DE</p>
+            <p className="text-sm text-muted-foreground">Coach en vivo y análisis de partidas · Age of Empires II: DE</p>
           </div>
           <Badge variant={status === 'ready' ? 'secondary' : status === 'offline' ? 'destructive' : 'outline'}>
             {STATUS_LABEL[status]}
@@ -108,7 +109,16 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-6">
+      <main className="mx-auto max-w-6xl px-6 py-6">
+        <Tabs defaultValue="coach" className="flex flex-col gap-4">
+          <TabsList>
+            <TabsTrigger value="coach">Coach en vivo</TabsTrigger>
+            <TabsTrigger value="analysis">Analizar partidas</TabsTrigger>
+          </TabsList>
+          <TabsContent value="coach">
+            <CoachTab />
+          </TabsContent>
+          <TabsContent value="analysis" className="flex flex-col gap-4">
         {status === 'offline' ? (
           <Alert variant="destructive">
             <CircleAlert />
@@ -165,6 +175,8 @@ export default function App() {
         ) : null}
 
         {result && !busy ? <ReportView report={result.report} fileName={result.fileName} /> : null}
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
   )

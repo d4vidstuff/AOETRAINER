@@ -2,16 +2,16 @@
 
 Asistente personal para **Age of Empires II: Definitive Edition** (versión Xbox / Microsoft Store en PC), pensado para practicar contra la IA.
 
-Dos productos sobre un mismo núcleo:
+Dos partes:
 
-1. **Análisis post-partida:** lee una replay `.aoe2record` (subida o descargada con el buscador de partidas) y muestra tiempos de cada edad, aldeanos encolados, tecnologías de economía y observaciones.
-2. **Overlay en vivo** (fase 2, pendiente): ventana transparente sobre el juego que lee el HUD por captura de pantalla.
+1. **Coach en vivo con overlay:** elegís tu civilización (y la del rival) antes de la partida, la app te propone varias estrategias para esa civ y un overlay sobre el juego te guía paso a paso.
+2. **Análisis post-partida:** lee una replay `.aoe2record` (subida o descargada con el buscador de partidas) y muestra tiempos de cada edad, aldeanos encolados, tecnologías de economía y observaciones.
 
 Más adelante, un **coach conversacional** (Claude con *tool use*) que consulta el núcleo en lugar de calcular por su cuenta.
 
 ## Estado
 
-Fase 1 en curso: la app analiza replays propias o de cualquier jugador con partidas online recientes. [Última release](https://github.com/d4vidstuff/AOETRAINER/releases/latest).
+Analiza replays y tiene el coach con overlay. El overlay todavía no lee la pantalla del juego: el reloj y los pasos se manejan con atajos de teclado. [Última release](https://github.com/d4vidstuff/AOETRAINER/releases/latest).
 
 - [Plan de ingeniería](docs/plan-de-ingenieria.md)
 - [Decisiones y supuestos](docs/decisiones.md)
@@ -31,7 +31,8 @@ La versión de cada release es `MAYOR.MENOR` de `app/src-tauri/tauri.conf.json` 
 
 ```
 core/   Núcleo en Python: parsers de replays, métricas, buscador y API local (FastAPI)
-app/    App de escritorio: Tauri 2 + React + Tailwind + shadcn/ui
+app/    App de escritorio y overlay: Tauri 2 + React + Tailwind + shadcn/ui
+        app/src/coach/   builds, estrategias, counters y reloj (con tests)
 docs/   Plan y decisiones
 ```
 
@@ -57,6 +58,33 @@ cd ../app && npm install && npm run dev            # http://localhost:5173
 cd core && python scripts/build_sidecar.py         # genera app/src-tauri/binaries/aoetrainer-core-<triple>.exe
 cd ../app && npx tauri dev                         # o: npx tauri build
 ```
+
+## Coach en vivo y overlay
+
+En la pestaña **Coach en vivo**:
+
+1. Elegí tu civilización. La app muestra sus bonus oficiales, su unidad única y entre 3 y 9 estrategias ordenadas según el tipo de civilización, sus bonus y lo que tiene en su árbol (por ejemplo, los aztecas no ven "Exploradores" porque no tienen establo, y sí "Exploradores águila").
+2. Elegí el rival (opcional) y una estrategia. Cada estrategia trae los pasos con iconos del juego, los tiempos ideales y un botón para buscar videos en YouTube.
+3. Abrí el overlay. Para que quede encima del juego, jugá en **Ventana sin bordes** (Opciones → Gráficos).
+
+Paneles del overlay (cada uno se activa o desactiva; el tamaño y la opacidad se ajustan):
+
+- **Reloj de partida:** se inicia al empezar la partida y corre a la velocidad del juego (Normal = 1,7). Muestra los aldeanos que tendrías produciendo sin parar.
+- **Build order:** paso actual con iconos, reparto de aldeanos y si vas a tiempo o atrasado contra el objetivo.
+- **Coach:** cuánto falta para Telar, el clic a Feudal o a Castillos, y consejos según la edad.
+- **Checklist:** tareas de cada edad (generales y de la estrategia) para tildar.
+- **¿Con qué ataco?:** las 3 mejores unidades para tu civ contra la del rival en la edad actual, con el motivo, y qué usar contra lo que probablemente saque el rival.
+
+| Atajo | Acción |
+| --- | --- |
+| Ctrl + Alt + Espacio | Iniciar o pausar el reloj |
+| Ctrl + Alt + → / ← | Paso siguiente / anterior |
+| Ctrl + Alt + R | Reiniciar la partida |
+| Ctrl + Alt + O | Mostrar u ocultar el overlay |
+| Ctrl + Alt + F | Modo fantasma: los clics pasan al juego |
+| Ctrl + Alt + ↑ / ↓ | Agrandar o achicar |
+
+Los tiempos ideales son el máximo teórico: aldeanos cada 25 s, frenando el centro urbano mientras investiga Telar, las edades o la Carretilla. El overlay compara contra ese ideal más un margen elegible (de 0 a 2 minutos). Las builds se redactaron a partir de las aperturas de referencia de la comunidad ([Joh's Build Order Reference](https://johsaoe2debuildorderreference.site44.com/), guías de Hera).
 
 ## Buscador de partidas
 
@@ -88,11 +116,14 @@ Una replay guarda los comandos de cada jugador, no el estado del juego:
 - Sin inyección de código ni lectura de memoria del juego.
 - El cálculo es determinista; el LLM solo explica.
 - Uso personal, partidas contra IA y práctica. Ranked queda fuera.
+- El overlay no lee el juego: solo muestra lo que vos le indicás con los atajos.
 
 ## Créditos
 
 - [aoe2rec](https://github.com/aoe2ct/aoe2rec) (MIT): parser de replays de versiones recientes.
 - [aoc-mgz](https://github.com/happyleavesaoc/aoc-mgz) (MIT): parser de replays de versiones anteriores y textos de los avisos de edad en cada idioma.
-- [aoc-reference-data](https://github.com/SiegeEngineers/aoc-reference-data): nombres de civilizaciones, tecnologías y mapas.
+- [aoc-reference-data](https://github.com/SiegeEngineers/aoc-reference-data): nombres de civilizaciones, tecnologías y mapas para el análisis.
+- [aoe2techtree](https://github.com/SiegeEngineers/aoe2techtree) (MIT): árboles, nombres en español e iconos para el coach.
+- Age of Empires II © Microsoft Corporation. AOETRAINER se creó bajo las [Game Content Usage Rules](https://www.xbox.com/en-US/developers/rules) de Microsoft con recursos de Age of Empires II, y no está respaldado por Microsoft ni afiliado a ella.
 - Replays de prueba: ver [NOTICE](core/tests/fixtures/NOTICE.md).
 - [shadcn/ui](https://ui.shadcn.com) (MIT): componentes de la interfaz.

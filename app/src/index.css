@@ -128,3 +128,10 @@
     @apply font-sans;
     }
 }
+/* Ventana del overlay: fondo transparente, solo se ven los paneles. */
+html.overlay-window,
+html.overlay-window body,
+html.overlay-window #root {
+  background: transparent !important;
+  overflow: hidden;
+}

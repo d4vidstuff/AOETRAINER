@@ -111,6 +111,8 @@ Los umbrales son objetivos propuestos, a ajustar con los primeros resultados.
 - [x] Buscador de partidas por jugador con descarga de replays
 - [x] Parser compatible con la versión actual del juego (68.9)
 - [ ] Volcar eventos a Parquet para comparar varias partidas
+- [x] Overlay v1: reloj manual con atajos, build order, coach, checklist y "¿con qué ataco?", con iconos del juego y estrategias por civilización
+- [ ] Overlay v2: iniciar el reloj solo al detectar la partida nueva (carpeta de replays) y leer el HUD por captura
 - [ ] Curvas de referencia (edades y aldeanos por minuto) a partir de replays de buenos jugadores, para el criterio del overlay
 - [x] Primeras métricas: aldeanos encolados por minuto y tiempo de cada edad
 - [x] App de escritorio con Tauri + shadcn/ui y build del `.exe` en CI

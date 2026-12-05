@@ -46,6 +46,10 @@ jobs:
         working-directory: app
         run: npm run lint
 
+      - name: Tests del coach
+        working-directory: app
+        run: npm test
+
       - name: Build de la interfaz
         working-directory: app
         run: npm run build

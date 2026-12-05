@@ -6,13 +6,18 @@
 - Cada push a `main` publica una release en GitHub con el instalador `.exe` y la versión portable. Lo hace el workflow `.github/workflows/build.yml`; no hay que crear tags ni releases a mano.
 - Antes de hacer push, correr lo mismo que corre CI:
   - `cd core && python -m pytest`
-  - `cd app && npm run lint && npm run build`
+  - `cd app && npm run lint && npm test && npm run build`
 - Después del push, revisar que el workflow *Build* termine en verde y que la release tenga los dos archivos adjuntos.
 
 ## Versiones
 
 - La versión de cada release es `MAYOR.MENOR` de `app/src-tauri/tauri.conf.json` más el número de ejecución del workflow (por ejemplo `0.1.7`), con tag `v0.1.7`.
 - Para pasar a una versión mayor o menor, cambiar `version` en `app/src-tauri/tauri.conf.json` (por ejemplo a `0.2.0`).
+
+## Datos del juego
+
+- `app/src/data/game-data.json` y los iconos de `app/public/game/` se generan con `python app/scripts/generate_game_data.py <clon de SiegeEngineers/aoe2techtree>`. No editarlos a mano; regenerarlos después de cada parche grande del juego.
+- Las builds están en `app/src/coach/builds.ts`. Los tiempos no se escriben a mano: se calculan en `timing.ts`.
 
 ## Idioma
 

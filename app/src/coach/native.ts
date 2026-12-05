@@ -1,0 +1,82 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+
+// Puente con la app de escritorio. En el navegador (npm run dev) hay alternativas simples.
+
+export type HotkeyAction = 'toggle-clock' | 'next-step' | 'prev-step' | 'reset' | 'scale-up' | 'scale-down'
+
+export const HOTKEYS: { keys: string; action: string }[] = [
+  { keys: 'Ctrl + Alt + Espacio', action: 'Iniciar o pausar el reloj' },
+  { keys: 'Ctrl + Alt + →', action: 'Siguiente paso de la build' },
+  { keys: 'Ctrl + Alt + ←', action: 'Paso anterior' },
+  { keys: 'Ctrl + Alt + R', action: 'Reiniciar la partida' },
+  { keys: 'Ctrl + Alt + O', action: 'Mostrar u ocultar el overlay' },
+  { keys: 'Ctrl + Alt + F', action: 'Modo fantasma: los clics pasan al juego' },
+  { keys: 'Ctrl + Alt + ↑ / ↓', action: 'Agrandar o achicar el overlay' },
+]
+
+export const isDesktop = isTauri()
+
+export async function openOverlay(): Promise<void> {
+  if (isTauri()) {
+    await invoke('open_overlay')
+  } else {
+    window.open(`${window.location.pathname}#overlay`, 'aoetrainer-overlay', 'width=380,height=640')
+  }
+}
+
+export async function hideOverlay(): Promise<void> {
+  if (isTauri()) await invoke('hide_overlay')
+}
+
+export async function setClickThrough(enabled: boolean): Promise<void> {
+  if (isTauri()) await invoke('set_overlay_click_through', { enabled })
+}
+
+export async function openExternal(url: string): Promise<void> {
+  if (isTauri()) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
+    await openUrl(url)
+  } else {
+    window.open(url, '_blank', 'noopener')
+  }
+}
+
+export function youtubeSearchUrl(query: string): string {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
+}
+
+export function onHotkey(handler: (action: HotkeyAction) => void): () => void {
+  if (!isTauri()) return () => {}
+  let unlisten: (() => void) | undefined
+  let cancelled = false
+  void listen<HotkeyAction>('overlay-hotkey', (event) => handler(event.payload)).then((fn) => {
+    if (cancelled) fn()
+    else unlisten = fn
+  })
+  return () => {
+    cancelled = true
+    unlisten?.()
+  }
+}
+
+export function onClickThroughChange(handler: (enabled: boolean) => void): () => void {
+  if (!isTauri()) return () => {}
+  let unlisten: (() => void) | undefined
+  let cancelled = false
+  void listen<boolean>('overlay-click-through', (event) => handler(event.payload)).then((fn) => {
+    if (cancelled) fn()
+    else unlisten = fn
+  })
+  return () => {
+    cancelled = true
+    unlisten?.()
+  }
+}
+
+// Ajusta el tamaño de la ventana del overlay a su contenido.
+export async function fitOverlayWindow(width: number, height: number): Promise<void> {
+  if (!isTauri()) return
+  const { getCurrentWindow, LogicalSize } = await import('@tauri-apps/api/window')
+  await getCurrentWindow().setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)))
+}
