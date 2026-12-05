@@ -3,18 +3,18 @@ import { cn } from '@/lib/utils'
 
 const RESOURCE_STYLES: Record<ResourceKey, string> = {
   food: 'bg-red-500/20 text-red-100',
-  wood: 'bg-amber-700/30 text-amber-100',
+  wood: 'bg-amber-700/30 text-primary',
   gold: 'bg-yellow-500/20 text-yellow-100',
   stone: 'bg-slate-400/20 text-slate-100',
 }
 
 export function GamePanel({ hud, idealVillagers }: { hud: HudState | null; idealVillagers: number | null }) {
-  if (!hud) return <p className="text-xs text-white/60">Conectando con el núcleo…</p>
+  if (!hud) return <p className="text-xs text-foreground/60">Conectando con el núcleo…</p>
   if (hud.status !== 'reading') {
     return (
       <div className="text-xs">
-        <p className="font-medium text-white/90">{STATUS_LABELS[hud.status]}</p>
-        {hud.message ? <p className="mt-0.5 text-white/60">{hud.message}</p> : null}
+        <p className="font-medium text-foreground/90">{STATUS_LABELS[hud.status]}</p>
+        {hud.message ? <p className="mt-0.5 text-foreground/60">{hud.message}</p> : null}
       </div>
     )
   }
@@ -46,12 +46,12 @@ export function GamePanel({ hud, idealVillagers }: { hud: HudState | null; ideal
             </span>
           ) : null}
         </span>
-        <span className={hud.has_idle ? 'font-semibold text-amber-300' : 'text-white/70'}>
+        <span className={hud.has_idle ? 'font-semibold text-amber-300' : 'text-foreground/70'}>
           {hud.has_idle === null ? 'Ociosos —' : hud.has_idle ? 'Hay ociosos' : 'Sin ociosos'}
         </span>
       </div>
       {missing ? (
-        <p className="text-[11px] text-white/50">
+        <p className="text-[11px] text-foreground/50">
           Algunos números todavía no los conoce (—). Enseñáselos en la app: Coach en vivo → Lectura de la partida.
         </p>
       ) : null}

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { iconUrl } from '@/coach/gameData'
+import { cn } from '@/lib/utils'
 import { AnalyzePage } from '@/pages/AnalyzePage'
 import { CoachAiPage } from '@/pages/CoachAiPage'
 import { HistoryPage } from '@/pages/HistoryPage'
@@ -56,6 +57,8 @@ function Shell() {
   const { page, updater } = useApp()
   const info = pageInfo(page)
   const Page = PAGE_COMPONENTS[page]
+  // El chat ocupa todo el alto y se desplaza por dentro.
+  const fill = page === 'coach-ai'
   return (
     <SidebarProvider className="h-svh overflow-hidden bg-transparent">
       <AppSidebar />
@@ -70,10 +73,16 @@ function Shell() {
           </div>
           <UpdateButton updater={updater} />
         </header>
-        <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 py-5">
+        <main id="main-content" className={cn('min-h-0 flex-1', fill ? 'overflow-hidden' : 'overflow-y-auto')}>
+          <div className={cn('mx-auto flex w-full max-w-6xl flex-col gap-4 px-6', fill ? 'h-full py-4' : 'py-5')}>
             <CoreOffline />
-            <Page />
+            {fill ? (
+              <div className="min-h-0 flex-1">
+                <Page />
+              </div>
+            ) : (
+              <Page />
+            )}
           </div>
         </main>
       </SidebarInset>

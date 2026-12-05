@@ -5,6 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import { ALERT_LABELS, type AlertKey } from '@/coach/hud'
 import { PANEL_LABELS, type OverlaySettings, type PanelKey } from '@/coach/store'
 import { GAME_SPEEDS, LEVELS } from '@/coach/timing'
+import { VOICE_OPTIONS, type VoiceName } from '@/coach/voice'
 
 import { NativeSelect } from './NativeSelect'
 
@@ -93,11 +94,18 @@ export function ReadingSection(props: SectionProps & { detailed?: boolean }) {
       <ToggleRow
         id="voice"
         label="Avisos con voz"
-        description={detailed ? 'Usa las voces de Windows; prefiere una en español.' : undefined}
         checked={settings.voice}
         disabled={!settings.readGame}
         onChange={(checked) => set('voice', checked)}
       />
+      {props.native && settings.voice ? (
+        <NativeSelect
+          value={settings.voiceName}
+          onChange={(value) => set('voiceName', value as VoiceName)}
+          options={VOICE_OPTIONS.map((o) => ({ value: o.value, label: `${o.label} · ${o.description}` }))}
+          ariaLabel="Voz de los avisos"
+        />
+      ) : null}
       {(Object.keys(ALERT_LABELS) as AlertKey[]).map((key) => (
         <ToggleRow
           key={key}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import voicePhrases from '@/data/voice-phrases.json'
+
 import { buildById } from '../builds'
 import { civByKey } from '../gameData'
 import {
@@ -8,6 +10,7 @@ import {
   AlertScheduler,
   autoStep,
   evaluateAlerts,
+  StableValue,
   TcIdleTracker,
   tcIdleLimit,
   syncClock,
@@ -162,6 +165,22 @@ describe('centro urbano sin producir', () => {
     expect(tracker.update(null)).toBeNull()
   })
 
+  it('sin lectura no mide ni avisa, y si deja de leer un rato empieza de cero', () => {
+    const tracker = new TcIdleTracker()
+    // Ni aldeanos ni población: el tiempo no corre (antes avisaba "sin producir hace 170 s").
+    expect(tracker.update(at(10, null))).toBeNull()
+    expect(tracker.update(at(170, null))).toBeNull()
+    expect(tracker.update(at(171, 7))).toBe(0)
+    expect(tracker.update(at(180, 7))).toBe(9)
+    // Un parpadeo corto de la lectura no corta la cuenta.
+    expect(tracker.update(at(182, null))).toBeNull()
+    expect(tracker.update(at(183, 7))).toBe(12)
+    // Mucho rato sin leer: se descarta lo medido.
+    expect(tracker.update(at(185, null))).toBeNull()
+    expect(tracker.update(at(195, null))).toBeNull()
+    expect(tracker.update(at(196, 7))).toBe(0)
+  })
+
   it('avisa pasado el tiempo de un aldeano, más el de la investigación del paso', () => {
     const normal = steps.find((s) => !s.tc)!
     const loom = steps.find((s) => s.tc === 'loom')!
@@ -189,6 +208,17 @@ describe('avance automático de la build', () => {
     // Nunca retrocede.
     expect(autoStep(steps, far, 3)).toBe(far)
   })
+
+  it('solo da por buena una cantidad de aldeanos leída varias veces seguidas', () => {
+    const reading = new StableValue(3)
+    expect(reading.update(6)).toBeNull()
+    expect(reading.update(60)).toBeNull()
+    expect(reading.update(6)).toBeNull()
+    expect(reading.update(6)).toBeNull()
+    expect(reading.update(6)).toBe(6)
+    expect(reading.update(null)).toBeNull()
+    expect(reading.update(7)).toBeNull()
+  })
 })
 
 describe('configuración guardada por versiones anteriores', () => {
@@ -212,5 +242,37 @@ describe('voz', () => {
     ] as SpeechSynthesisVoice[]
     expect(pickSpanishVoice(voices)?.name).toBe('Sabina')
     expect(pickSpanishVoice([{ lang: 'en-US', name: 'Zira' }] as SpeechSynthesisVoice[])).toBeNull()
+  })
+})
+
+describe('voces grabadas', () => {
+  const phrases = voicePhrases as Record<string, unknown>
+  const files = Object.keys(import.meta.glob('/public/voices/*/*.ogg'))
+
+  it('cada frase tiene su audio para Daniela y Ryan', () => {
+    for (const voice of ['daniela', 'ryan']) {
+      for (const clip of Object.keys(phrases)) {
+        expect(files, `${voice}/${clip}`).toContain(`/public/voices/${voice}/${clip}.ogg`)
+      }
+    }
+  })
+
+  it('todos los avisos posibles tienen una frase grabada', () => {
+    const clips = new Set<string>()
+    const resources = [0, 2000]
+    for (const food of resources)
+      for (const wood of resources)
+        for (const gold of resources)
+          for (const stone of resources)
+            for (const idle of [0, 1, 2, 10, 14])
+              for (const population of [{ current: 10, cap: 10 }, { current: 9, cap: 10 }])
+                for (const step of steps.filter((s) => s.tc).concat(steps[0]))
+                  for (const age of ['dark', 'imperial'] as const)
+                    evaluateAlerts(
+                      hudState({ resources: { food, wood, gold, stone }, idle, has_idle: idle > 0, population }),
+                      context({ step, age, tcIdleSeconds: 999 }),
+                    ).forEach((alert) => clips.add(alert.clip))
+    expect(clips.size).toBeGreaterThan(15)
+    for (const clip of clips) expect(phrases, clip).toHaveProperty([clip])
   })
 })

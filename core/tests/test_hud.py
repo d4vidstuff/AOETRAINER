@@ -51,9 +51,11 @@ def test_reads_every_field_of_the_real_captures(name):
     for region_name, expected in LABELS[name].items():
         assert reading.fields[region_name].text == expected, region_name
     assert reading.in_game
-    assert reading.population == (4, 5)
-    assert reading.resources["wood"] == 200
-    assert reading.villagers == 3
+    labels = LABELS[name]
+    current, cap = labels["population"].split("/")
+    assert reading.population == (int(current), int(cap))
+    assert reading.resources["wood"] == int(labels["wood"])
+    assert reading.villagers == int(labels["villagers"])
     assert reading.idle == 0
     assert reading.has_idle is False
 
@@ -62,6 +64,8 @@ def test_clock_of_the_captures():
     assert read_hud(load("hud-1.png"), TEMPLATES).clock_seconds == 123
     assert read_hud(load("hud-2.png"), TEMPLATES).clock_seconds == 142
     assert read_hud(load("hud-3.png"), TEMPLATES).clock_seconds == 153
+    # Captura del usuario a velocidad normal (1.7).
+    assert read_hud(load("hud-4.png"), TEMPLATES).clock_seconds == 173
 
 
 @pytest.mark.parametrize("missing", sorted({label for _, label, _ in samples()}))
@@ -329,7 +333,7 @@ def test_reading_state_and_unknown_samples(tmp_path):
     assert state["resources"] == {"wood": 200, "food": 260, "gold": 100, "stone": 200}
     assert state["population"] == {"current": 4, "cap": 5}
     assert state["clock"]["source"] == "read"
-    assert state["known_digits"]["clock"] == "023"
+    assert state["known_digits"]["clock"] == "0235"
 
     # Un 7 en la madera no se conoce: queda sin leer y se guarda como muestra.
     canvas = Canvas()
@@ -455,11 +459,14 @@ def test_teach_endpoints(tmp_path):
     service = HudService(capture_factory=FakeCapture, directory=tmp_path)
     service.process(wood_207(), (1920, 1080), 1.0)
     client = TestClient(create_app(hud_service=service))
-    groups = client.get("/hud/unknown").json()["groups"]
+    before = client.get("/hud/unknown").json()
+    groups = before["groups"]
     target = next(g for g in groups if "wood" in g["regions"])
     assert client.post(f"/hud/unknown/{target['id']}", json={"label": "77"}).status_code == 422
     assert client.post(f"/hud/unknown/{target['id']}", json={"label": "x"}).status_code == 422
     assert client.post("/hud/unknown/nada", json={"label": "7"}).status_code == 404
     taught = client.post(f"/hud/unknown/{target['id']}", json={"label": "7"}).json()
     assert "7" in taught["known_digits"]["big"]
-    assert "7" not in client.delete("/hud/learned").json()["known_digits"]["big"]
+    assert taught["learned_digits"]
+    forgotten = client.delete("/hud/learned").json()
+    assert forgotten["known_digits"] == before["known_digits"] and not forgotten["learned_digits"]

@@ -83,11 +83,18 @@ export async function searchProfiles(name: string): Promise<Profile[]> {
   return (await request<{ profiles: Profile[] }>(`/search/profiles?name=${encodeURIComponent(name)}`)).profiles
 }
 
+/** Partidas de varios jugadores (la API acepta 20 por consulta: se divide y se une). */
 export async function matchesOf(profileIds: number[], leaderboard?: Leaderboard | null, page = 1): Promise<SearchMatch[]> {
-  if (profileIds.length === 0) return []
-  const query = new URLSearchParams({ profile_ids: profileIds.slice(0, 20).join(','), page: String(page) })
-  if (leaderboard) query.set('leaderboard', leaderboard)
-  return (await request<{ matches: SearchMatch[] }>(`/search/matches?${query}`)).matches
+  const chunks: number[][] = []
+  for (let i = 0; i < Math.min(profileIds.length, 60); i += 20) chunks.push(profileIds.slice(i, i + 20))
+  const lists = await Promise.all(
+    chunks.map(async (ids) => {
+      const query = new URLSearchParams({ profile_ids: ids.join(','), page: String(page) })
+      if (leaderboard) query.set('leaderboard', leaderboard)
+      return (await request<{ matches: SearchMatch[] }>(`/search/matches?${query}`)).matches
+    }),
+  )
+  return mergeMatches(...lists)
 }
 
 // --- Regiones (servidores del juego) ---
@@ -114,6 +121,53 @@ export function regionOf(server: string | null): Region | null {
   if (/^uk|europe|france|germany|norway|sweden|switzerland|poland|italy|spain|netherlands/.test(s)) return 'europe'
   if (/us|canada|mexico/.test(s)) return 'north_america'
   return null
+}
+
+/** País y nombre del servidor del juego (centros de datos de Azure). */
+const SERVERS: { match: RegExp; country: string; label: string }[] = [
+  { match: /^ukwest|^uksouth/, country: 'gb', label: 'Reino Unido' },
+  { match: /^westeurope/, country: 'nl', label: 'Países Bajos' },
+  { match: /^northeurope/, country: 'ie', label: 'Irlanda' },
+  { match: /^france/, country: 'fr', label: 'Francia' },
+  { match: /^germany/, country: 'de', label: 'Alemania' },
+  { match: /^sweden/, country: 'se', label: 'Suecia' },
+  { match: /^norway/, country: 'no', label: 'Noruega' },
+  { match: /^poland/, country: 'pl', label: 'Polonia' },
+  { match: /^italy/, country: 'it', label: 'Italia' },
+  { match: /^spain/, country: 'es', label: 'España' },
+  { match: /^switzerland/, country: 'ch', label: 'Suiza' },
+  { match: /^(east|west|central|northcentral|southcentral|westcentral)us/, country: 'us', label: 'Estados Unidos' },
+  { match: /^canada/, country: 'ca', label: 'Canadá' },
+  { match: /^mexico/, country: 'mx', label: 'México' },
+  { match: /^brazil/, country: 'br', label: 'Brasil' },
+  { match: /^chile/, country: 'cl', label: 'Chile' },
+  { match: /^southeastasia/, country: 'sg', label: 'Singapur' },
+  { match: /^eastasia/, country: 'hk', label: 'Hong Kong' },
+  { match: /india/, country: 'in', label: 'India' },
+  { match: /^korea/, country: 'kr', label: 'Corea del Sur' },
+  { match: /^japan/, country: 'jp', label: 'Japón' },
+  { match: /^australia/, country: 'au', label: 'Australia' },
+  { match: /^uae/, country: 'ae', label: 'Emiratos Árabes' },
+  { match: /^qatar/, country: 'qa', label: 'Catar' },
+  { match: /^israel/, country: 'il', label: 'Israel' },
+  { match: /^southafrica/, country: 'za', label: 'Sudáfrica' },
+]
+
+export function serverInfo(server: string | null): { country: string | null; label: string } | null {
+  if (!server) return null
+  const s = server.toLowerCase()
+  const hit = SERVERS.find((entry) => entry.match.test(s))
+  return hit ? { country: hit.country, label: hit.label } : { country: null, label: server }
+}
+
+/** Bandera que representa cada región en los filtros. */
+export const REGION_FLAGS: Record<Region, string> = {
+  south_america: 'br',
+  north_america: 'us',
+  europe: 'eu',
+  asia: 'sg',
+  oceania: 'au',
+  africa_middle_east: 'ae',
 }
 
 // --- Países ---

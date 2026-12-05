@@ -1,4 +1,4 @@
-import { Info, MonitorUp, Volume2 } from 'lucide-react'
+import { Info, MonitorUp } from 'lucide-react'
 
 import { useApp } from '@/app/appState'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -10,7 +10,7 @@ import { civByKey } from '@/coach/gameData'
 import { HOTKEYS, isDesktop, openOverlay } from '@/coach/native'
 import { useOverlaySettings, useSelection } from '@/coach/store'
 import { chosenStrategy } from '@/coach/strategies'
-import { speak, voiceSupported } from '@/coach/voice'
+import { VoicePicker } from '@/components/coach/VoicePicker'
 
 export function OverlayPage() {
   const { go } = useApp()
@@ -75,16 +75,12 @@ export function OverlayPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <ReadingSection settings={settings} onChange={setSettings} detailed />
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
-              disabled={!voiceSupported()}
-              onClick={() => speak('Hacé una casa.')}
-            >
-              <Volume2 data-icon="inline-start" />
-              Probar la voz
-            </Button>
+            {settings.voice ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium">Voz de los avisos</span>
+                <VoicePicker settings={settings} onChange={setSettings} />
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 

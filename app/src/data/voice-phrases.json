@@ -1,0 +1,134 @@
+{
+  "test": {
+    "es": "Así suenan los avisos. Aldeano ocioso.",
+    "en": "This is how the alerts sound. Idle villager."
+  },
+  "house_full": {
+    "es": "Sin población. Hacé casas.",
+    "en": "Housed! Build houses."
+  },
+  "house": {
+    "es": "Hacé una casa.",
+    "en": "Build a house."
+  },
+  "tc_idle": {
+    "es": "Centro urbano inactivo.",
+    "en": "Town center idle."
+  },
+  "idle_1": {
+    "es": "Aldeano ocioso.",
+    "en": "Idle villager."
+  },
+  "idle_2": {
+    "es": "Dos aldeanos ociosos.",
+    "en": "Two idle villagers."
+  },
+  "idle_3": {
+    "es": "Tres aldeanos ociosos.",
+    "en": "Three idle villagers."
+  },
+  "idle_4": {
+    "es": "Cuatro aldeanos ociosos.",
+    "en": "Four idle villagers."
+  },
+  "idle_5": {
+    "es": "Cinco aldeanos ociosos.",
+    "en": "Five idle villagers."
+  },
+  "idle_6": {
+    "es": "Seis aldeanos ociosos.",
+    "en": "Six idle villagers."
+  },
+  "idle_7": {
+    "es": "Siete aldeanos ociosos.",
+    "en": "Seven idle villagers."
+  },
+  "idle_8": {
+    "es": "Ocho aldeanos ociosos.",
+    "en": "Eight idle villagers."
+  },
+  "idle_9": {
+    "es": "Nueve aldeanos ociosos.",
+    "en": "Nine idle villagers."
+  },
+  "idle_10": {
+    "es": "Diez aldeanos ociosos.",
+    "en": "Ten idle villagers."
+  },
+  "idle_many": {
+    "es": "Muchos aldeanos ociosos.",
+    "en": "Many idle villagers."
+  },
+  "age_feudal_age": {
+    "es": "Subí a Feudal.",
+    "en": "Advance to the Feudal Age."
+  },
+  "age_castle_age": {
+    "es": "Subí a Castillos.",
+    "en": "Advance to the Castle Age."
+  },
+  "age_imperial_age": {
+    "es": "Subí a Imperial.",
+    "en": "Advance to the Imperial Age."
+  },
+  "floating_food": {
+    "es": "Te sobra comida.",
+    "en": "You're floating food."
+  },
+  "floating_wood": {
+    "es": "Te sobra madera.",
+    "en": "You're floating wood."
+  },
+  "floating_gold": {
+    "es": "Te sobra oro.",
+    "en": "You're floating gold."
+  },
+  "floating_stone": {
+    "es": "Te sobra piedra.",
+    "en": "You're floating stone."
+  },
+  "floating_food_wood": {
+    "es": "Te sobra comida y madera.",
+    "en": "You're floating food and wood."
+  },
+  "floating_food_gold": {
+    "es": "Te sobra comida y oro.",
+    "en": "You're floating food and gold."
+  },
+  "floating_food_stone": {
+    "es": "Te sobra comida y piedra.",
+    "en": "You're floating food and stone."
+  },
+  "floating_wood_gold": {
+    "es": "Te sobra madera y oro.",
+    "en": "You're floating wood and gold."
+  },
+  "floating_wood_stone": {
+    "es": "Te sobra madera y piedra.",
+    "en": "You're floating wood and stone."
+  },
+  "floating_gold_stone": {
+    "es": "Te sobra oro y piedra.",
+    "en": "You're floating gold and stone."
+  },
+  "floating_food_wood_gold": {
+    "es": "Te sobra comida, madera y oro.",
+    "en": "You're floating food, wood and gold."
+  },
+  "floating_food_wood_stone": {
+    "es": "Te sobra comida, madera y piedra.",
+    "en": "You're floating food, wood and stone."
+  },
+  "floating_food_gold_stone": {
+    "es": "Te sobra comida, oro y piedra.",
+    "en": "You're floating food, gold and stone."
+  },
+  "floating_wood_gold_stone": {
+    "es": "Te sobra madera, oro y piedra.",
+    "en": "You're floating wood, gold and stone."
+  },
+  "floating_food_wood_gold_stone": {
+    "es": "Te sobra comida, madera, oro y piedra.",
+    "en": "You're floating food, wood, gold and stone."
+  }
+}

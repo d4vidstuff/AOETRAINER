@@ -1,4 +1,4 @@
-import { ExternalLink, RefreshCw, RotateCcw, Trash2, UserRound, Volume2 } from 'lucide-react'
+import { ExternalLink, RefreshCw, RotateCcw, Trash2, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -6,10 +6,10 @@ import { useApp } from '@/app/appState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { GameSection, ToggleRow } from '@/components/coach/OverlaySettingsForm'
+import { VoicePicker } from '@/components/coach/VoicePicker'
 import { gameData } from '@/coach/gameData'
 import { openExternal } from '@/coach/native'
 import { DEFAULT_ACCOUNT, DEFAULT_SETTINGS, useAccount, useOverlaySettings } from '@/coach/store'
-import { speak, voiceSupported } from '@/coach/voice'
 import { FilterSelect } from '@/components/search/Filters'
 import { ProfileSearch } from '@/components/search/ProfileSearch'
 import { clearHistory, useHistory } from '@/lib/history'
@@ -63,7 +63,8 @@ export function SettingsPage() {
   const [account, setAccount] = useAccount()
 
   return (
-    <div className="grid items-start gap-4 md:grid-cols-2">
+    <div className="flex flex-col gap-4">
+      <div className="columns-1 gap-4 md:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
       <Card>
         <CardHeader>
           <CardTitle>Juego</CardTitle>
@@ -78,7 +79,7 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle>Voz</CardTitle>
           <CardDescription>
-            Usa las voces instaladas en Windows (Configuración → Hora e idioma → Voz). Si tenés una en español, la elige sola.
+            Daniela y Ryan vienen grabadas con la app. La voz de Windows usa la que tengas instalada en español.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -88,16 +89,7 @@ export function SettingsPage() {
             checked={settings.voice}
             onChange={(voice) => setSettings({ ...settings, voice })}
           />
-          <Button
-            size="sm"
-            variant="outline"
-            className="self-start"
-            disabled={!voiceSupported()}
-            onClick={() => speak('Aldeano ocioso.')}
-          >
-            <Volume2 data-icon="inline-start" />
-            Probar la voz
-          </Button>
+          <VoicePicker settings={settings} onChange={setSettings} />
         </CardContent>
       </Card>
 
@@ -200,7 +192,9 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="md:col-span-2">
+      </div>
+
+      <Card>
         <CardHeader>
           <CardTitle>Acerca de</CardTitle>
         </CardHeader>

@@ -42,7 +42,9 @@ El núcleo captura la franja superior de la pantalla (1110 × 50 píxeles) cada 
 
 - **Reloj:** se sincroniza solo, detecta la velocidad y las pausas, y aprende los dígitos que todavía no conoce a partir de la hora que tiene que mostrar.
 - **Barra (recursos, población, aldeanos):** un número que no reconoce queda como "—", nunca se adivina. Esos números se guardan y en *Coach en vivo → Lectura de la partida* se le dice cuál es cada uno.
-- **Avisos** (cada uno se puede apagar, con o sin voz): casas, aldeanos ociosos, recursos acumulados y subir de edad.
+- **Avisos** (cada uno se puede apagar, con o sin voz): casas, aldeanos ociosos, centro urbano sin producir, recursos acumulados y subir de edad. El del centro urbano solo cuenta mientras lee los aldeanos o la población: sin lectura no avisa.
+- **Voces:** *Daniela* (español de Argentina) y *Ryan* (inglés) son frases grabadas con [Piper](https://github.com/rhasspy/piper) que vienen con la app, así suenan al instante y sin internet. También se puede usar la voz de Windows. Se elige en *Configuración → Voz*.
+- **Avance de la build:** pasa de paso solo cuando lee en la barra los aldeanos del paso, tres lecturas seguidas iguales (un número mal leído una vez no la hace saltar). Se frena en telar y subidas de edad, que se confirman con Ctrl + Alt + →.
 
 ### Actualizaciones
 
@@ -116,12 +118,12 @@ Los tiempos ideales son el máximo teórico: aldeanos cada 25 s, frenando el cen
 
 La pestaña **Buscar partidas** carga sola partidas online recientes, en cuatro vistas:
 
-- **Pros recomendados:** los 8 mejores del ranking elegido. Tocar un nombre muestra solo sus partidas.
+- **Pros recomendados:** los 8 mejores del ranking elegido, con la bandera de su país. Tocar un nombre muestra solo sus partidas.
 - **Top de tu país:** los 10 mejores de tu país (Argentina por defecto; se cambia en *Configuración → Tu cuenta*) dentro del rango de ELO elegido.
-- **Con tu civ:** partidas de las dos listas anteriores donde alguien jugó con la civilización elegida en el coach.
+- **Con tu civ:** partidas de los 40 mejores del ranking (dentro del ELO elegido) donde alguien jugó con la civilización elegida; se cargan páginas solas hasta juntar al menos 10.
 - **Buscar jugador:** cualquier perfil por nombre (no hace falta que sea exacto). *Este soy yo* lo guarda como tu cuenta para ver *Mis partidas*.
 
-Filtros: clasificación (mapa aleatorio o guerras imperiales, 1v1 o por equipos), país, región del servidor, civilización, mapa y ELO mínimo y máximo. *Cargar más* trae partidas más viejas. Cada jugador de cada partida tiene su botón **Analizar**: la app baja la replay de los servidores del juego y la analiza desde su punto de vista.
+Filtros: clasificación (mapa aleatorio o guerras imperiales, 1v1 o por equipos), país, civilización (grilla con los escudos), mapa, ELO mínimo y máximo, y región del servidor. Cada partida muestra la bandera y el país del servidor donde se jugó. *Cargar más* trae partidas más viejas. Cada jugador de cada partida tiene su botón **Analizar**: la app baja la replay de los servidores del juego y la analiza desde su punto de vista.
 
 - Los rankings y las partidas vienen de la API pública de [aoe2companion](https://www.aoe2companion.com) (`companion.py`); la descarga de replays, de la API comunitaria del juego (`community.py`, documentada por la comunidad en [LibreMatch](https://librematch.github.io/wiki/)). Ninguna es oficial.
 - La API no filtra por civilización, mapa ni región: esos filtros se aplican sobre las partidas cargadas.
@@ -182,4 +184,6 @@ Una replay guarda los comandos de cada jugador, no el estado del juego:
 - Replays de prueba: ver [NOTICE](core/tests/fixtures/NOTICE.md).
 - [shadcn/ui](https://ui.shadcn.com) (MIT): componentes de la interfaz.
 - [aoe2companion](https://www.aoe2companion.com): rankings y partidas del buscador.
+- [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons) (MIT): banderas.
+- Voces de los avisos con [Piper](https://github.com/rhasspy/piper): Daniela (OpenSLR 61, CC BY-SA 4.0) y Ryan (RyanSpeech, CC BY-NC-SA 4.0). Ver [NOTICE](app/public/voices/NOTICE.md).
 - [Qwen 3](https://github.com/QwenLM/Qwen3) (Apache 2.0) y [Ollama](https://ollama.com) (MIT): el coach con IA.

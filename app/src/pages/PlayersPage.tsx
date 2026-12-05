@@ -3,14 +3,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useApp } from '@/app/appState'
 import { ReportArea } from '@/components/ReportArea'
-import { EloInput, FilterSelect } from '@/components/search/Filters'
+import { CivGridPicker } from '@/components/search/CivGridPicker'
+import { ChipFilter, EloInput, FilterSelect } from '@/components/search/Filters'
+import { Flag } from '@/components/search/Flag'
 import { MatchCard } from '@/components/search/MatchCard'
 import { ProfileSearch } from '@/components/search/ProfileSearch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { civByKey, civs } from '@/coach/gameData'
+import { civByKey } from '@/coach/gameData'
 import { useAccount, useSelection } from '@/coach/store'
 import {
   COUNTRIES,
@@ -22,6 +24,7 @@ import {
   mergeMatches,
   NO_FILTERS,
   recommendedPros,
+  REGION_FLAGS,
   REGION_LABELS,
   searchRanked,
   toCommunity,
@@ -124,7 +127,7 @@ function PlayerChips({ players, onPick }: { players: RankedPlayer[]; onPick: (pl
           {player.rank ? <span className="text-muted-foreground">#{player.rank}</span> : null}
           <span className="font-medium">{player.name}</span>
           <span className="tabular-nums text-primary">{player.rating ?? '—'}</span>
-          {player.country ? <span className="text-muted-foreground">{player.country.toUpperCase()}</span> : null}
+          <Flag code={player.country} title={countryName(player.country)} />
         </button>
       ))}
     </div>
@@ -155,6 +158,13 @@ export function PlayersPage() {
   )
   const pros = useSource(ready, loadPros, leaderboard)
   const local = useSource(ready, loadCountry, leaderboard)
+  // Con tu civ: la API no filtra por civilización, así que se miran las partidas de los 40 mejores
+  // (en el rango de ELO elegido) y se cargan páginas hasta juntar varias.
+  const loadCivPool = useCallback(
+    () => searchRanked({ leaderboard, minElo, maxElo, limit: 40 }),
+    [leaderboard, minElo, maxElo],
+  )
+  const civPool = useSource(ready && view === 'civ', loadCivPool, leaderboard)
 
   const openPlayer = useCallback(
     async (profile: Pick<Profile, 'profile_id' | 'name' | 'country'>) => {
@@ -199,20 +209,25 @@ export function PlayersPage() {
         ? local.source
         : view === 'player'
           ? (player?.source ?? EMPTY)
-          : {
-              ...EMPTY,
-              matches: mergeMatches(pros.source.matches, local.source.matches),
-              loading: pros.source.loading || local.source.loading,
-              error: pros.source.error ?? local.source.error,
-            }
+          : civPool.source
 
   const effectiveFilters: MatchFilters = { ...filters, civ: view === 'civ' ? civ : filters.civ }
   const shown = filterMatches(active.matches, effectiveFilters)
   const maps = useMemo(() => {
     const all = new Set<string>()
-    for (const m of [...pros.source.matches, ...local.source.matches, ...(player?.source.matches ?? [])]) if (m.map) all.add(m.map)
+    for (const m of [...pros.source.matches, ...local.source.matches, ...civPool.source.matches, ...(player?.source.matches ?? [])])
+      if (m.map) all.add(m.map)
     return [...all].sort((a, b) => a.localeCompare(b))
-  }, [pros.source.matches, local.source.matches, player?.source.matches])
+  }, [pros.source.matches, local.source.matches, civPool.source.matches, player?.source.matches])
+
+  // En "Con tu civ" se siguen cargando páginas hasta tener al menos 10 partidas con esa civ.
+  const civMore = civPool.more
+  const civSource = civPool.source
+  const civShown = view === 'civ' ? shown.length : 0
+  useEffect(() => {
+    if (view !== 'civ' || !civ || civSource.loading || civSource.error || civSource.players.length === 0) return
+    if (civShown < 10 && civSource.page > 0 && civSource.page < 5) void civMore()
+  }, [view, civ, civShown, civSource.loading, civSource.error, civSource.players.length, civSource.page, civMore])
 
   const highlightIds = new Set<number>(
     view === 'pros'
@@ -226,7 +241,6 @@ export function PlayersPage() {
   if (account.profileId) highlightIds.add(account.profileId)
   const highlight = (p: MatchPlayer) => highlightIds.has(p.profile_id) || (view === 'civ' && civ !== null && p.civ === civ)
 
-  const civOptions = civs.map((c) => ({ value: c.key, label: c.name }))
   const selectedCiv = civByKey(civ)
 
   function analyze(match: SearchMatch, matchPlayer: MatchPlayer) {
@@ -239,20 +253,17 @@ export function PlayersPage() {
     if (view === 'pros') void pros.more()
     else if (view === 'country') void local.more()
     else if (view === 'player') void playerMore()
-    else {
-      void pros.more()
-      void local.more()
-    }
+    else void civPool.more()
   }
 
   const description: Record<View, string> = {
     pros: 'Partidas recientes de los mejores del ranking. Tocá un nombre para ver solo las suyas.',
     country: `Los mejores de ${countryName(country)} en el rango de ELO elegido.`,
     civ: selectedCiv
-      ? `Partidas de pros y de tu país donde alguien jugó con ${selectedCiv.name}.`
+      ? `Partidas recientes de los 40 mejores del ranking (en el ELO elegido) donde alguien jugó con ${selectedCiv.name}.`
       : 'Elegí una civilización para ver partidas con ella.',
     player: player
-      ? `Partidas recientes de ${player.profile.name} en todas las clasificaciones.`
+      ? `Partidas online recientes de ${player.profile.name}. Las partidas contra la IA no están acá: abrilas en Analizar replay.`
       : 'Buscá a cualquier jugador por su nombre.',
   }
 
@@ -290,23 +301,15 @@ export function PlayersPage() {
               label="País (top)"
               value={country}
               onChange={(value) => setCountry(value ?? 'ar')}
-              options={COUNTRIES.map((code) => ({ value: code, label: countryName(code) })).sort((a, b) => a.label.localeCompare(b.label, 'es'))}
+              options={COUNTRIES.map((code) => ({ value: code, label: countryName(code), icon: <Flag code={code} /> })).sort((a, b) =>
+                a.label.localeCompare(b.label, 'es'),
+              )}
             />
-            <FilterSelect
-              id="search-region"
-              label="Región del servidor"
-              value={filters.region}
-              onChange={(value) => setFilters({ ...filters, region: value as Region | null })}
-              options={(Object.keys(REGION_LABELS) as Region[]).map((r) => ({ value: r, label: REGION_LABELS[r] }))}
-              allLabel="Todas"
-            />
-            <FilterSelect
+            <CivGridPicker
               id="search-civ"
               label="Civilización"
               value={view === 'civ' ? civ : filters.civ}
               onChange={(value) => (view === 'civ' ? setCiv(value) : setFilters({ ...filters, civ: value }))}
-              options={civOptions}
-              allLabel="Todas"
             />
             <FilterSelect
               id="search-map"
@@ -330,6 +333,18 @@ export function PlayersPage() {
               Limpiar
             </Button>
           </div>
+
+          <ChipFilter
+            label="Servidor"
+            value={filters.region}
+            onChange={(region) => setFilters({ ...filters, region })}
+            allLabel="Todos"
+            options={(Object.keys(REGION_LABELS) as Region[]).map((r) => ({
+              value: r,
+              label: REGION_LABELS[r],
+              icon: <Flag code={REGION_FLAGS[r]} />,
+            }))}
+          />
 
           <p className="text-sm text-muted-foreground">{description[view]}</p>
 

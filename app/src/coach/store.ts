@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AlertKey } from './hud'
 import type { Age } from './lines'
 import type { ClockState } from './timing'
+import type { VoiceName } from './voice'
 
 // Estado compartido entre la ventana principal y el overlay. Se guarda en localStorage
 // (las dos ventanas comparten origen) y se avisa del cambio con un evento de Tauri.
@@ -37,6 +38,8 @@ export interface OverlaySettings {
   readGame: boolean
   autoAdvance: boolean
   voice: boolean
+  // Daniela (español) o Ryan (inglés) grabadas, o la voz de Windows.
+  voiceName: VoiceName
   alerts: Record<AlertKey, boolean>
   // Paneles plegados (solo se ve el título).
   collapsed: Partial<Record<PanelKey, boolean>>
@@ -61,6 +64,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   readGame: true,
   autoAdvance: true,
   voice: true,
+  voiceName: 'daniela',
   alerts: { house: true, idle: true, tcIdle: true, floating: true, ageUp: true },
   collapsed: {},
 }

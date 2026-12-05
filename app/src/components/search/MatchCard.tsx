@@ -5,8 +5,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { civByKey } from '@/coach/gameData'
 import { formatClock } from '@/lib/format'
-import { countryName, durationSeconds, REGION_LABELS, regionOf, teamsOf, timeAgo, type MatchPlayer, type SearchMatch } from '@/lib/search'
+import { countryName, durationSeconds, serverInfo, teamsOf, timeAgo, type MatchPlayer, type SearchMatch } from '@/lib/search'
 import { cn } from '@/lib/utils'
+
+import { Flag } from './Flag'
 
 function PlayerRow({
   player,
@@ -27,12 +29,12 @@ function PlayerRow({
       {civ ? <CivIcon civ={civ} className="size-6 shrink-0" /> : <span className="size-6 shrink-0 rounded bg-muted" />}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 truncate text-sm">
+          <Flag code={player.country} title={countryName(player.country)} />
           <span className={cn('truncate', highlight && 'font-medium')}>{player.name}</span>
           {player.verified ? <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-label="Verificado" /> : null}
         </div>
         <div className="truncate text-[11px] text-muted-foreground">
           {civ?.name ?? player.civ_name ?? 'Civilización desconocida'}
-          {player.country ? ` · ${countryName(player.country)}` : ''}
         </div>
       </div>
       <div className="text-right text-xs tabular-nums">
@@ -74,7 +76,7 @@ export function MatchCard({
   onAnalyze: (match: SearchMatch, player: MatchPlayer) => void
   now: number
 }) {
-  const region = regionOf(match.server)
+  const server = serverInfo(match.server)
   const duration = durationSeconds(match)
   const teams = teamsOf(match)
   return (
@@ -82,7 +84,12 @@ export function MatchCard({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{match.map ?? 'Mapa desconocido'}</span>
         {match.avg_rating ? <Badge variant="outline">≈ {match.avg_rating} ELO</Badge> : null}
-        {region ? <span>{REGION_LABELS[region]}</span> : null}
+        {server ? (
+          <span className="inline-flex items-center gap-1" title={`Servidor: ${match.server}`}>
+            <Flag code={server.country} />
+            {server.label}
+          </span>
+        ) : null}
         {duration ? <span>· {formatClock(duration)} reales</span> : null}
         <span className="ml-auto">{timeAgo(match.started_at, now)}</span>
       </div>

@@ -40,5 +40,19 @@
     "idle": "0",
     "food": "280",
     "clock": "00:02:33"
+  },
+  "hud-4.png": {
+    "wood": "50",
+    "food": "172",
+    "gold": "50",
+    "stone": "200",
+    "population": "8/15",
+    "wood_villagers": "0",
+    "food_villagers": "6",
+    "gold_villagers": "0",
+    "stone_villagers": "0",
+    "villagers": "7",
+    "idle": "0",
+    "clock": "00:02:53"
   }
 }

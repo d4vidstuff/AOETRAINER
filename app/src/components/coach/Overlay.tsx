@@ -18,6 +18,7 @@ import { buildById, GENERAL_CHECKLIST } from '@/coach/builds'
 import {
   AlertScheduler,
   autoStep,
+  StableValue,
   TcIdleTracker,
   evaluateAlerts,
   hudClockAvailable,
@@ -44,7 +45,7 @@ import {
   tcEventSeconds,
   timeline,
 } from '@/coach/timing'
-import { speak } from '@/coach/voice'
+import { say } from '@/coach/voice'
 import { cn } from '@/lib/utils'
 
 import { ResourceSplit } from './BuildParts'
@@ -97,14 +98,14 @@ function Panel({
     </>
   )
   return (
-    <section className="rounded-lg border border-amber-200/15 px-2.5 py-2" style={{ background }}>
-      <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-amber-100/75 uppercase">
+    <section className="rounded-lg border border-primary/25 px-2.5 py-2" style={{ background }}>
+      <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-primary uppercase">
         {onToggle ? (
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!collapsed}
-            className="flex min-w-0 flex-1 items-center gap-1.5 hover:text-amber-100"
+            className="flex min-w-0 flex-1 items-center gap-1.5 hover:text-primary/80"
           >
             {heading}
           </button>
@@ -125,8 +126,8 @@ function IconButton({ label, onClick, children, active }: { label: string; onCli
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-white/80 hover:bg-white/15 hover:text-white',
-        active && 'bg-white/20 text-white',
+        'inline-flex size-7 items-center justify-center rounded-md text-foreground/80 hover:bg-primary/15 hover:text-primary',
+        active && 'bg-primary/25 text-foreground',
       )}
     >
       {children}
@@ -176,6 +177,7 @@ export function Overlay() {
   })
   const scheduler = useRef(new AlertScheduler())
   const tcTracker = useRef(new TcIdleTracker())
+  const villagersRead = useRef(new StableValue())
   const [tcIdleSeconds, setTcIdleSeconds] = useState<number | null>(null)
   const alerts: Alert[] = useMemo(
     () => evaluateAlerts(hud, { step, age, enabled: settings.alerts, tcIdleSeconds }),
@@ -202,8 +204,10 @@ export function Overlay() {
       }
     }
 
-    if (config.autoAdvance && hud.status === 'reading') {
-      const target = autoStep(allSteps, index, hud.villagers)
+    // La build pasa de paso solo cuando la barra muestra los aldeanos del paso (lectura estable).
+    const villagers = villagersRead.current.update(hud.status === 'reading' ? hud.villagers : null)
+    if (config.autoAdvance && villagers !== null) {
+      const target = autoStep(allSteps, index, villagers)
       if (target !== index) setProgress((prev) => ({ ...prev, step: target, ageOverride: null }))
     }
 
@@ -211,7 +215,7 @@ export function Overlay() {
     setTcIdleSeconds(idleFor)
     const active = evaluateAlerts(hud, { step: currentStep, age: currentAge, enabled: config.alerts, tcIdleSeconds: idleFor })
     const due = scheduler.current.update(active, nowMs)
-    if (config.voice) due.forEach((alert) => speak(alert.speech))
+    if (config.voice) due.forEach((alert) => say(config.voiceName, alert.clip, alert.speech))
   }, [hud, setProgress, setSettings])
 
   const toggleClock = useCallback(() => {
@@ -265,7 +269,7 @@ export function Overlay() {
     return () => observer.disconnect()
   }, [])
 
-  const background = `rgba(14, 12, 9, ${settings.opacity})`
+  const background = `rgba(38, 27, 18, ${settings.opacity})`
   const collapse = (key: PanelKey) => ({
     collapsed: Boolean(settings.collapsed[key]),
     onToggle: () =>
@@ -299,13 +303,13 @@ export function Overlay() {
   return (
     <div
       ref={rootRef}
-      className="w-[340px] p-1 text-white select-none"
+      className="w-[340px] p-1 text-foreground select-none"
       style={{ zoom: settings.scale } as CSSProperties}
     >
       <div className="flex flex-col gap-1.5">
         <header
           data-tauri-drag-region
-          className="flex cursor-move items-center gap-2 rounded-lg border border-amber-200/25 px-2 py-1.5"
+          className="flex cursor-move items-center gap-2 rounded-lg border border-primary/40 px-2 py-1.5"
           style={{ background }}
         >
           {civ ? <CivIcon civ={civ} className="pointer-events-none size-6" /> : null}
@@ -313,7 +317,7 @@ export function Overlay() {
             <div data-tauri-drag-region className="truncate text-xs font-semibold">
               {civ ? civ.name : 'AoE2 Trainer'}
             </div>
-            <div data-tauri-drag-region className="truncate text-[11px] text-white/60">
+            <div data-tauri-drag-region className="truncate text-[11px] text-foreground/60">
               {build && civ ? personalize(build.name, civ) : 'Elegí civilización y estrategia'}
             </div>
           </div>
@@ -336,13 +340,13 @@ export function Overlay() {
         </header>
 
         {ghost ? (
-          <div className="rounded-md px-2 py-1 text-[11px] text-white/80" style={{ background }}>
+          <div className="rounded-md px-2 py-1 text-[11px] text-foreground/80" style={{ background }}>
             Modo fantasma: los clics pasan al juego. Ctrl+Alt+F para salir.
           </div>
         ) : null}
 
         {hud?.status === 'reading' && hud.clock.paused ? (
-          <div role="status" className="rounded-lg border border-amber-200/40 bg-black/70 px-2.5 py-1.5 text-center font-heading text-sm font-semibold tracking-wider text-amber-100">
+          <div role="status" className="rounded-lg border border-primary/50 bg-background/85 px-2.5 py-1.5 text-center font-heading text-sm font-semibold tracking-wider text-primary">
             Partida en pausa
           </div>
         ) : null}
@@ -355,9 +359,9 @@ export function Overlay() {
                 role="status"
                 className={cn(
                   'rounded-lg border px-2.5 py-1.5 text-sm font-semibold',
-                  alert.level === 'danger' && 'border-red-400/60 bg-red-600/80',
-                  alert.level === 'warning' && 'border-amber-300/60 bg-amber-600/80',
-                  alert.level === 'info' && 'border-sky-300/50 bg-sky-700/80',
+                  alert.level === 'danger' && 'border-destructive/70 bg-crimson/90',
+                  alert.level === 'warning' && 'border-primary/60 bg-[oklch(0.5_0.1_70/0.9)]',
+                  alert.level === 'info' && 'border-chart-2/60 bg-[oklch(0.42_0.07_200/0.9)]',
                 )}
               >
                 {alert.text}
@@ -422,14 +426,14 @@ export function Overlay() {
               </div>
             </div>
             {idealVillagers !== null ? (
-              <div className="mt-1 flex items-center gap-2 text-xs text-white/80">
+              <div className="mt-1 flex items-center gap-2 text-xs text-foreground/80">
                 <UnitIcon unit="villager" className="size-5" />
                 <span>
                   Aldeanos ideales ahora: <strong className="tabular-nums">{idealVillagers}</strong>
                 </span>
-                <div className="ml-auto h-1.5 w-20 overflow-hidden rounded bg-white/15" title="Ritmo de producción: un aldeano cada 25 s">
+                <div className="ml-auto h-1.5 w-20 overflow-hidden rounded bg-foreground/15" title="Ritmo de producción: un aldeano cada 25 s">
                   <div
-                    className="h-full bg-emerald-400"
+                    className="h-full bg-primary"
                     style={{ width: `${((seconds % VILLAGER_TRAIN_SECONDS) / VILLAGER_TRAIN_SECONDS) * 100}%` }}
                   />
                 </div>
@@ -441,7 +445,7 @@ export function Overlay() {
                 {hud.clock.speed ? ` · ${GAME_SPEEDS.find((s) => s.value === hud.clock.speed)?.label ?? hud.clock.speed}` : ''}
               </p>
             ) : !progress.clock.running && seconds === 0 ? (
-              <p className="mt-1 text-[11px] text-white/60">
+              <p className="mt-1 text-[11px] text-foreground/60">
                 {settings.readGame
                   ? 'El reloj arranca solo al leer el del juego. Si no lo lee, Ctrl+Alt+Espacio.'
                   : 'Iniciá el reloj cuando empiece la partida (Ctrl+Alt+Espacio).'}
@@ -461,8 +465,8 @@ export function Overlay() {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-start gap-2">
                 <div className="w-10 shrink-0 text-center">
-                  <div className="text-xl leading-none font-semibold tabular-nums">{step.villagers}</div>
-                  <div className="text-[10px] text-white/60">aldeanos</div>
+                  <div className="text-xl leading-none font-semibold text-primary tabular-nums">{step.villagers}</div>
+                  <div className="text-[10px] text-foreground/60">aldeanos</div>
                 </div>
                 <p className="flex-1 text-[13px] leading-snug">{personalize(step.text, civ)}</p>
               </div>
@@ -471,13 +475,13 @@ export function Overlay() {
                 <ResourceSplit split={step.split} />
               </div>
               <div className="flex items-center justify-between text-xs">
-                <span className="text-white/70">
+                <span className="text-foreground/70">
                   Objetivo {formatClock(step.idealSeconds + settings.tolerance)}
                 </span>
                 {status ? <span className={cn('font-medium', status.className)}>{status.text}</span> : null}
               </div>
               {settings.showNextStep && next ? (
-                <div className="flex items-start gap-2 border-t border-white/10 pt-1.5 text-[11px] text-white/60">
+                <div className="flex items-start gap-2 border-t border-primary/15 pt-1.5 text-[11px] text-foreground/60">
                   <span className="w-10 shrink-0 text-center tabular-nums">{next.villagers}</span>
                   <span className="flex-1">Después: {personalize(next.text, civ)}</span>
                 </div>
@@ -486,7 +490,7 @@ export function Overlay() {
                 <IconButton label="Paso anterior (Ctrl+Alt+←)" onClick={() => moveStep(-1)}>
                   <ChevronLeft className="size-4" />
                 </IconButton>
-                <span className="text-[11px] text-white/50">Ctrl+Alt+→ cuando lo termines</span>
+                <span className="text-[11px] text-foreground/50">Ctrl+Alt+→ cuando lo termines</span>
                 <IconButton label="Siguiente paso (Ctrl+Alt+→)" onClick={() => moveStep(1)}>
                   <ChevronRight className="size-4" />
                 </IconButton>
@@ -503,7 +507,7 @@ export function Overlay() {
                 return (
                   <li key={event.label} className="flex justify-between gap-2">
                     <span>{event.label}</span>
-                    <span className={cn('tabular-nums', inSeconds < 0 ? 'text-amber-300' : 'text-white/80')}>
+                    <span className={cn('tabular-nums', inSeconds < 0 ? 'text-amber-300' : 'text-foreground/80')}>
                       {inSeconds >= 0 ? `en ${formatClock(inSeconds)}` : `debía ser hace ${formatClock(-inSeconds)}`}
                     </span>
                   </li>
@@ -512,9 +516,9 @@ export function Overlay() {
               {remaining < -60 ? (
                 <li className="text-amber-200">Vas atrasado: no frenes el centro urbano y adelantá casas antes de seguir.</li>
               ) : null}
-              {age === 'dark' ? <li className="text-white/70">Casa cada 5 aldeanos para no quedar sin población.</li> : null}
-              {age === 'feudal' ? <li className="text-white/70">Explorá la base rival para saber con qué ataca.</li> : null}
-              {ageAtLeast(age, 'castle') ? <li className="text-white/70">Más centros urbanos y mejoras de herrería.</li> : null}
+              {age === 'dark' ? <li className="text-foreground/70">Casa cada 5 aldeanos para no quedar sin población.</li> : null}
+              {age === 'feudal' ? <li className="text-foreground/70">Explorá la base rival para saber con qué ataca.</li> : null}
+              {ageAtLeast(age, 'castle') ? <li className="text-foreground/70">Más centros urbanos y mejoras de herrería.</li> : null}
             </ul>
           </Panel>
         ) : null}
@@ -536,10 +540,10 @@ export function Overlay() {
                         }))
                       }
                       aria-label={item.text}
-                      className="border-white/40"
+                      className="border-primary/50"
                     />
                     <GameIcons icons={item.icons} civ={civ} className="size-5" />
-                    <span className={cn('flex-1', done && 'text-white/40 line-through')}>{item.text}</span>
+                    <span className={cn('flex-1', done && 'text-foreground/40 line-through')}>{item.text}</span>
                   </li>
                 )
               })}
@@ -576,23 +580,23 @@ export function Overlay() {
                     <div className="font-semibold">
                       {index + 1}. {rec.unitLabel}
                     </div>
-                    {rec.reasons[0] ? <div className="text-white/70">{rec.reasons[0]}</div> : null}
+                    {rec.reasons[0] ? <div className="text-foreground/70">{rec.reasons[0]}</div> : null}
                   </div>
                 </li>
               ))}
             </ol>
             {advice.threats.length > 0 ? (
-              <div className="mt-2 flex flex-col gap-1 border-t border-white/10 pt-2 text-xs">
-                <span className="text-white/60">Cuidado con:</span>
+              <div className="mt-2 flex flex-col gap-1 border-t border-primary/15 pt-2 text-xs">
+                <span className="text-foreground/60">Cuidado con:</span>
                 {advice.threats.map((threat) => (
                   <div key={threat.line} className="flex items-center gap-1.5">
                     <UnitIcon unit={threat.unit} className="size-6" />
-                    <span className="w-24 truncate text-white/80">{unitName(threat.unit)}</span>
-                    <span className="text-white/60">→</span>
+                    <span className="w-24 truncate text-foreground/80">{unitName(threat.unit)}</span>
+                    <span className="text-foreground/60">→</span>
                     {threat.answers.length > 0 ? (
                       threat.answers.map((answer) => <UnitIcon key={answer.line} unit={answer.unit} className="size-6" />)
                     ) : (
-                      <span className="text-white/60">sin respuesta directa en tu árbol</span>
+                      <span className="text-foreground/60">sin respuesta directa en tu árbol</span>
                     )}
                   </div>
                 ))}

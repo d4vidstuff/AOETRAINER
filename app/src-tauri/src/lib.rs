@@ -20,6 +20,10 @@ mod updater;
 const SIDECAR: &str = "aoetrainer-core";
 const OVERLAY: &str = "overlay";
 const OVERLAY_WIDTH: f64 = 352.0;
+// Las dos ventanas comparten el entorno de WebView2, así que tienen que usar los mismos
+// argumentos (los de tauri.conf.json). El de autoplay deja sonar los avisos grabados sin
+// que haga falta un clic en el overlay.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 struct Core {
     url: String,
@@ -77,7 +81,8 @@ fn ensure_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .resizable(false)
         .shadow(false)
         .focused(false)
-        .inner_size(OVERLAY_WIDTH, 600.0);
+        .inner_size(OVERLAY_WIDTH, 600.0)
+        .additional_browser_args(BROWSER_ARGS);
     if let Ok(Some(monitor)) = app.primary_monitor() {
         let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
         builder = builder.position((size.width - OVERLAY_WIDTH - 24.0).max(0.0), 96.0);

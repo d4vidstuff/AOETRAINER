@@ -123,8 +123,17 @@ export const ALERT_LABELS: Record<AlertKey, string> = {
 export interface Alert {
   key: AlertKey
   text: string
+  // Frase grabada (ver data/voice-phrases.json); `speech` es la misma para la voz de Windows.
+  clip: string
   speech: string
   level: 'warning' | 'danger' | 'info'
+}
+
+const RESOURCE_ORDER: ResourceKey[] = ['food', 'wood', 'gold', 'stone']
+
+/** "comida", "comida y oro", "comida, madera y oro". */
+export function joinWords(words: string[]): string {
+  return words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} y ${words[words.length - 1]}`
 }
 
 // Costos de subir de edad.
@@ -163,10 +172,10 @@ export function evaluateAlerts(hud: HudState | null, context: AlertContext): Ale
   if (enabled.house && hud.population && hud.population.cap < POP_CAP_LIMIT) {
     const free = hud.population.cap - hud.population.current
     if (free <= 0) {
-      alerts.push({ key: 'house', text: '¡Sin población! Hacé casas ya', speech: 'Sin población. Hacé casas.', level: 'danger' })
+      alerts.push({ key: 'house', text: '¡Sin población! Hacé casas ya', clip: 'house_full', speech: 'Sin población. Hacé casas.', level: 'danger' })
     } else if (free <= 2) {
       const text = free === 1 ? 'Queda 1 lugar de población: hacé una casa' : `Quedan ${free} lugares de población: hacé una casa`
-      alerts.push({ key: 'house', text, speech: 'Hacé una casa.', level: 'warning' })
+      alerts.push({ key: 'house', text, clip: 'house', speech: 'Hacé una casa.', level: 'warning' })
     }
   }
 
@@ -176,14 +185,17 @@ export function evaluateAlerts(hud: HudState | null, context: AlertContext): Ale
     alerts.push({
       key: 'tcIdle',
       text: `Centro urbano sin producir hace ${Math.floor(idleFor)} s`,
+      clip: 'tc_idle',
       speech: 'Centro urbano inactivo.',
       level: 'danger',
     })
   }
 
   if (enabled.idle && hud.has_idle) {
-    const count = hud.idle && hud.idle > 1 ? `${hud.idle} aldeanos ociosos` : 'Aldeano ocioso'
-    alerts.push({ key: 'idle', text: count, speech: hud.idle && hud.idle > 1 ? `${hud.idle} aldeanos ociosos.` : 'Aldeano ocioso.', level: 'warning' })
+    const many = hud.idle !== null && hud.idle > 1
+    const count = many ? `${hud.idle} aldeanos ociosos` : 'Aldeano ocioso'
+    const clip = !many ? 'idle_1' : (hud.idle as number) <= 10 ? `idle_${hud.idle}` : 'idle_many'
+    alerts.push({ key: 'idle', text: count, clip, speech: `${count}.`, level: 'warning' })
   }
 
   const ageUp = context.step?.tc && context.step.tc in AGE_UP_COST ? AGE_UP_COST[context.step.tc as keyof typeof AGE_UP_COST] : null
@@ -191,20 +203,32 @@ export function evaluateAlerts(hud: HudState | null, context: AlertContext): Ale
     const food = hud.resources.food
     const gold = hud.resources.gold
     if (food !== null && food >= ageUp.food && (ageUp.gold === 0 || (gold !== null && gold >= ageUp.gold))) {
-      alerts.push({ key: 'ageUp', text: `Ya podés subir a ${ageUp.next}`, speech: `Subí a ${ageUp.next}.`, level: 'info' })
+      alerts.push({
+        key: 'ageUp',
+        text: `Ya podés subir a ${ageUp.next}`,
+        clip: `age_${context.step!.tc}`,
+        speech: `Subí a ${ageUp.next}.`,
+        level: 'info',
+      })
     }
   }
 
   if (enabled.floating) {
     const limit = FLOATING_LIMIT[context.age]
     const saving = ageUp ? new Set<ResourceKey>(ageUp.gold ? ['food', 'gold'] : ['food']) : new Set<ResourceKey>()
-    const floating = (Object.keys(RESOURCE_LABELS) as ResourceKey[]).filter((key) => {
+    const floating = RESOURCE_ORDER.filter((key) => {
       const value = hud.resources[key]
       return !saving.has(key) && value !== null && value >= limit
     })
     if (floating.length > 0) {
-      const names = floating.map((key) => RESOURCE_LABELS[key].toLowerCase()).join(' y ')
-      alerts.push({ key: 'floating', text: `Te sobra ${names}: gastalo`, speech: `Te sobra ${names}.`, level: 'info' })
+      const names = joinWords(floating.map((key) => RESOURCE_LABELS[key].toLowerCase()))
+      alerts.push({
+        key: 'floating',
+        text: `Te sobra ${names}: gastalo`,
+        clip: `floating_${floating.join('_')}`,
+        speech: `Te sobra ${names}.`,
+        level: 'info',
+      })
     }
   }
   return alerts
@@ -247,28 +271,40 @@ export class AlertScheduler {
 
 // --- Centro urbano inactivo ---
 
+// Si el contador deja de leerse más de este tiempo de juego, no se sabe si el centro urbano
+// produce: se deja de medir (nunca se avisa a ciegas).
+export const TC_IDLE_BLIND_SECONDS = 4
+
 /**
  * Mide cuánto tiempo de juego pasó sin que suban los aldeanos (o la población, si los
  * aldeanos todavía no se pueden leer). Usa el reloj del juego, así que en pausa no avanza.
+ * Devuelve null mientras el contador no se lea: sin lectura no hay aviso.
  */
 export class TcIdleTracker {
   private source: 'villagers' | 'population' | null = null
   private count: number | null = null
   private since: number | null = null
+  private lastRead: number | null = null
 
   update(hud: HudState | null): number | null {
     if (!hud || hud.status !== 'reading' || hud.clock.seconds === null) return null
     const now = hud.clock.seconds
     const source = hud.villagers !== null ? 'villagers' : hud.population ? 'population' : null
     const value = source === 'villagers' ? hud.villagers : (hud.population?.current ?? null)
-    if (source === null || value === null) return this.since === null ? null : Math.max(0, now - this.since)
-    // Primera lectura, otra fuente o el reloj volvió atrás (partida nueva): se empieza de cero.
+    if (source === null || value === null) {
+      if (this.lastRead === null || now - this.lastRead > TC_IDLE_BLIND_SECONDS) this.reset()
+      return null
+    }
+    // Primera lectura (o después de un rato sin leer), otra fuente o el reloj volvió atrás
+    // (partida nueva): se empieza de cero.
     if (this.since === null || this.source !== source || now < this.since - 5) {
       this.source = source
       this.count = value
       this.since = now
+      this.lastRead = now
       return 0
     }
+    this.lastRead = now
     if (this.count !== null && value > this.count) this.since = now
     this.count = value
     return Math.max(0, now - this.since)
@@ -278,6 +314,7 @@ export class TcIdleTracker {
     this.source = null
     this.count = null
     this.since = null
+    this.lastRead = null
   }
 }
 
@@ -293,6 +330,37 @@ export function autoStep(steps: TimedStep[], current: number, villagers: number 
   let index = current
   while (index < steps.length - 1 && !steps[index].tc && steps[index].villagers <= villagers) index += 1
   return index
+}
+
+// Lecturas seguidas iguales que hacen falta para dar por buena la cantidad de aldeanos.
+export const STABLE_READS = 3
+
+/**
+ * Da por buena una lectura solo cuando se repite varias veces seguidas (con lecturas cada
+ * medio segundo, 1,5 s). Así un número mal leído una vez no hace saltar la build.
+ */
+export class StableValue {
+  private value: number | null = null
+  private count = 0
+  private readonly needed: number
+
+  constructor(needed = STABLE_READS) {
+    this.needed = needed
+  }
+
+  update(value: number | null): number | null {
+    if (value === null) {
+      this.value = null
+      this.count = 0
+      return null
+    }
+    if (value === this.value) this.count += 1
+    else {
+      this.value = value
+      this.count = 1
+    }
+    return this.count >= this.needed ? value : null
+  }
 }
 
 // --- Enseñar los números que no conoce (ventana principal) ---

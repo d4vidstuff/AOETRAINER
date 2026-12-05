@@ -20,15 +20,15 @@ export function NativeSelect({ value, onChange, options, ariaLabel, className }:
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={ariaLabel}
-        className="h-7 w-full appearance-none rounded-md border border-white/20 bg-black/40 pr-7 pl-2 text-xs text-white outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        className="h-7 w-full appearance-none rounded-md border border-primary/30 bg-background/60 pr-7 pl-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value} className="bg-neutral-900">
+          <option key={option.value} value={option.value} className="bg-background">
             {option.label}
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-white/60" />
+      <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-foreground/60" />
     </div>
   )
 }
