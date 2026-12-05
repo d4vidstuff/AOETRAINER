@@ -42,6 +42,9 @@ export interface OverlaySettings {
   voiceName: VoiceName
   // Coach con IA en el overlay: pestaña abierta y consejos en vivo.
   overlayTab: 'game' | 'coach'
+  // Vertical (columna) u horizontal (barra), y orden de los paneles (se arrastran).
+  layout: 'vertical' | 'horizontal'
+  panelOrder: PanelKey[]
   // El overlay no sale en las capturas, así no tapa la barra que lee el núcleo.
   hideFromCapture: boolean
   liveTips: boolean
@@ -73,6 +76,8 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   voice: true,
   voiceName: 'daniela',
   overlayTab: 'game',
+  layout: 'vertical',
+  panelOrder: ['clock', 'game', 'build', 'coach', 'checklist', 'attack'],
   hideFromCapture: true,
   liveTips: true,
   liveTipEvery: 60,

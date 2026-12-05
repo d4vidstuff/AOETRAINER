@@ -90,6 +90,25 @@ def field_signature(reading: hud.FieldReading | None) -> str | None:
     return hashlib.sha1(repr(shape).encode()).hexdigest()[:12]
 
 
+# Escudo de la edad (el número romano en el círculo, al lado del nombre de la edad). Cambia
+# recién cuando se llega a la edad nueva.
+AGE_EMBLEM_BOX = (584, 6, 622, 44)
+
+
+def age_emblem(frame: hud.Frame) -> dict:
+    """Huella del número romano de la edad y si es el "I" de la Alta Edad Media."""
+    glyphs = [g for g in hud.extract_glyphs(frame.whiteness(AGE_EMBLEM_BOX)) if g.height >= 3]
+    if not glyphs:
+        return {"signature": None, "dark": None}
+    shape = [(g.width, g.height, tuple(round(v, 1) for v in g.grid)) for g in glyphs]
+    tall = [g for g in glyphs if g.height >= 12]
+    return {
+        "signature": hashlib.sha1(repr(shape).encode()).hexdigest()[:12],
+        # Un solo trazo alto y fino: "I".
+        "dark": len(tall) == 1 and len(glyphs) == 1 and tall[0].width <= 5,
+    }
+
+
 def known_digits(templates: list[Template]) -> dict[str, str]:
     fonts: dict[str, set[str]] = {}
     for template in templates:
@@ -188,6 +207,7 @@ class HudService:
             "idle": None,
             "has_idle": None,
             "signatures": {name: None for name in SIGNATURE_FIELDS},
+            "age": {"signature": None, "dark": None},
             "known_digits": known_digits(self.templates),
             "learned_digits": "",
             "updated_at": None,
@@ -306,6 +326,7 @@ class HudService:
             "idle": reading.idle,
             "has_idle": reading.has_idle,
             "signatures": {name: field_signature(reading.fields.get(name)) for name in SIGNATURE_FIELDS},
+            "age": age_emblem(frame),
             "known_digits": known_digits(self.templates),
             "learned_digits": "".join(sorted({t.label for t in self._learned})),
             "updated_at": now,

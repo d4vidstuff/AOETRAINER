@@ -485,3 +485,14 @@ def test_signatures_follow_the_drawing_even_without_reading_it():
     # Sin plantillas no se reconoce ningún número, pero la huella es la misma.
     blind = field_signature(read_hud(load("hud-4.png"), []).fields["villagers"])
     assert blind == signature("hud-4.png", "villagers")
+
+
+def test_age_emblem_of_the_dark_age():
+    from aoetrainer_core.hud_reader import age_emblem
+
+    emblems = [age_emblem(load(name)) for name in ("hud-1.png", "hud-3.png", "hud-4.png")]
+    assert all(e["dark"] is True for e in emblems)
+    assert len({e["signature"] for e in emblems}) == 1
+    # Sin nada dibujado (captura negra): no se sabe.
+    black = Frame(1110, 50, bytes(1110 * 50 * 3), "RGB")
+    assert age_emblem(black) == {"signature": None, "dark": None}

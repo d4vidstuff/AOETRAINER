@@ -82,6 +82,15 @@ export function onClickThroughChange(handler: (enabled: boolean) => void): () =>
 // Ajusta el tamaño de la ventana del overlay a su contenido.
 export async function fitOverlayWindow(width: number, height: number): Promise<void> {
   if (!isTauri()) return
-  const { getCurrentWindow, LogicalSize } = await import('@tauri-apps/api/window')
-  await getCurrentWindow().setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)))
+  const { currentMonitor, getCurrentWindow, LogicalSize, PhysicalPosition } = await import('@tauri-apps/api/window')
+  const win = getCurrentWindow()
+  await win.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)))
+  // Si al crecer (por ejemplo, en barra horizontal) se sale de la pantalla, se corre hacia adentro.
+  const [monitor, position, size] = await Promise.all([currentMonitor(), win.outerPosition(), win.outerSize()])
+  if (!monitor) return
+  const right = monitor.position.x + monitor.size.width
+  const bottom = monitor.position.y + monitor.size.height
+  const x = Math.max(monitor.position.x, Math.min(position.x, right - size.width))
+  const y = Math.max(monitor.position.y, Math.min(position.y, bottom - size.height))
+  if (x !== position.x || y !== position.y) await win.setPosition(new PhysicalPosition(x, y))
 }

@@ -3,11 +3,14 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Columns3,
   Ghost,
+  GripVertical,
   Lightbulb,
   Pause,
   Play,
   RotateCcw,
+  Rows3,
   Settings2,
   Shuffle,
   Swords,
@@ -20,8 +23,6 @@ import { buildById, GENERAL_CHECKLIST } from '@/coach/builds'
 import {
   AlertDisplay,
   AlertScheduler,
-  autoStep,
-  StableValue,
   TcIdleTracker,
   evaluateAlerts,
   hudClockAvailable,
@@ -33,8 +34,10 @@ import { attackAdvice } from '@/coach/counters'
 import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
 import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
 import { useLiveCoach } from '@/coach/liveCoach'
+import { AgeTracker, stepFromEvidence, VillagerEstimate } from '@/coach/progressTracker'
+import { normalizeOrder, useReorder } from '@/coach/reorder'
 import { fitOverlayWindow, hideOverlay, isDesktop, onClickThroughChange, onHotkey, setCaptureHidden, setClickThrough } from '@/coach/native'
-import { DEFAULT_PROGRESS, useOverlaySettings, useProgress, useSelection, type PanelKey } from '@/coach/store'
+import { DEFAULT_PROGRESS, PANEL_LABELS, useOverlaySettings, useProgress, useSelection, type PanelKey } from '@/coach/store'
 import { personalize, strategiesFor } from '@/coach/strategies'
 import {
   formatClock,
@@ -87,6 +90,7 @@ function Panel({
   background,
   collapsed,
   onToggle,
+  grip,
 }: {
   title: string
   icon?: ReactNode
@@ -94,6 +98,8 @@ function Panel({
   background: string
   collapsed?: boolean
   onToggle?: () => void
+  // Asa para arrastrar el panel y cambiarlo de lugar.
+  grip?: (event: React.PointerEvent<HTMLElement>) => void
 }) {
   const heading = (
     <>
@@ -105,6 +111,18 @@ function Panel({
   return (
     <section className="rounded-lg border border-primary/25 px-2.5 py-2" style={{ background }}>
       <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-primary uppercase">
+        {grip ? (
+          <span
+            role="button"
+            tabIndex={-1}
+            aria-label={`Arrastrar ${title} para cambiarlo de lugar`}
+            title="Arrastrá para cambiar el orden"
+            onPointerDown={grip}
+            className="-ml-1 flex shrink-0 cursor-grab touch-none items-center text-foreground/40 hover:text-primary active:cursor-grabbing"
+          >
+            <GripVertical className="size-3.5" />
+          </span>
+        ) : null}
         {onToggle ? (
           <button
             type="button"
@@ -182,7 +200,15 @@ export function Overlay() {
   })
   const scheduler = useRef(new AlertScheduler())
   const tcTracker = useRef(new TcIdleTracker())
-  const villagersRead = useRef(new StableValue())
+  const ageTracker = useRef(new AgeTracker())
+  const villagerEstimate = useRef(new VillagerEstimate())
+  // Último paso al que llevó lo que se ve: si lo movés a mano, se respeta hasta que haya algo nuevo.
+  const lastAutoStep = useRef(-1)
+  const [seen, setSeen] = useState<{ villagers: number | null; estimated: boolean; age: Age | null }>({
+    villagers: null,
+    estimated: false,
+    age: null,
+  })
   const [tcIdleSeconds, setTcIdleSeconds] = useState<number | null>(null)
   const display = useRef(new AlertDisplay())
   const [alerts, setAlerts] = useState<Alert[]>([])
@@ -197,6 +223,9 @@ export function Overlay() {
       // El reloj del juego volvió a 0: empezó otra partida.
       if (hudSeconds < 10 && gameSeconds(current.clock, nowMs) > 60) {
         setProgress((prev) => ({ ...DEFAULT_PROGRESS, clock: resetClock(prev.clock) }))
+        ageTracker.current.reset()
+        villagerEstimate.current.reset()
+        lastAutoStep.current = -1
       }
       const synced = syncClock(current.clock, hud, nowMs)
       if (synced) setProgress((prev) => ({ ...prev, clock: synced }))
@@ -207,11 +236,21 @@ export function Overlay() {
       }
     }
 
-    // La build pasa de paso solo cuando la barra muestra los aldeanos del paso (lectura estable).
-    const villagers = villagersRead.current.update(hud.status === 'reading' ? hud.villagers : null)
-    if (config.autoAdvance && villagers !== null) {
-      const target = autoStep(allSteps, index, villagers)
-      if (target !== index) setProgress((prev) => ({ ...prev, step: target, ageOverride: null }))
+    // La build sigue lo que se ve: aldeanos (leídos o calculados por la población) y la edad
+    // del escudo. Con cada lectura se recalcula qué pasos ya están hechos.
+    const detectedAge = ageTracker.current.update(hud, currentAge)
+    const { count, estimated } = villagerEstimate.current.update(hud, detectedAge ?? currentAge)
+    setSeen((prev) =>
+      prev.villagers === count && prev.estimated === estimated && prev.age === detectedAge
+        ? prev
+        : { villagers: count, estimated, age: detectedAge },
+    )
+    if (config.autoAdvance && (count !== null || detectedAge !== null)) {
+      const target = stepFromEvidence(allSteps, { villagers: count, age: detectedAge })
+      if (target !== lastAutoStep.current) {
+        lastAutoStep.current = target
+        if (target > index) setProgress((prev) => ({ ...prev, step: target, ageOverride: null }))
+      }
     }
 
     const idleFor = tcTracker.current.update(hud)
@@ -298,13 +337,22 @@ export function Overlay() {
   }, [])
 
   const background = `rgba(38, 27, 18, ${settings.opacity})`
+  const horizontal = settings.layout === 'horizontal'
+  const savedOrder = useMemo(() => normalizeOrder(settings.panelOrder, Object.keys(PANEL_LABELS) as PanelKey[]), [settings.panelOrder])
+  const commitOrder = useCallback((panelOrder: PanelKey[]) => setSettings((prev) => ({ ...prev, panelOrder })), [setSettings])
+  const panelsRef = useRef<HTMLDivElement>(null)
+  const reorder = useReorder(savedOrder, commitOrder, horizontal ? 'x' : 'y', panelsRef)
+  const { order, dragging } = reorder
   const collapse = (key: PanelKey) => ({
+    grip: reorder.start(key),
     collapsed: Boolean(settings.collapsed[key]),
     onToggle: () =>
       setSettings((prev) => ({ ...prev, collapsed: { ...prev.collapsed, [key]: !prev.collapsed[key] } })),
   })
   // Que el overlay nunca sea más alto que la pantalla: los paneles se desplazan.
   const maxPanelsHeight = Math.max(240, (window.screen.availHeight - 80) / settings.scale - 60)
+  // En barra, el ancho tampoco pasa el de la pantalla (los paneles se desplazan de costado).
+  const maxPanelsWidth = Math.max(320, (window.screen.availWidth - 40) / settings.scale - 320)
   const strategies = civ ? strategiesFor(civ) : []
 
   const target = step ? step.idealSeconds + settings.tolerance : 0
@@ -357,13 +405,227 @@ export function Overlay() {
   const currentChecklist = checklist.filter((item) => item.age === age || !progress.checked.includes(`${item.age}:${item.text}`))
   const advice = civ ? attackAdvice(civ, rival, age) : null
 
+  // Paneles de la pestaña Partida, en el orden que eligió el usuario (se arrastran del asa).
+  const panelNodes: Record<PanelKey, ReactNode> = {
+    clock: (
+      settings.panels.clock ? (
+          <Panel title="Reloj de partida" background={background} {...collapse('clock')}>
+            <div className="flex items-center gap-2">
+              <span className="text-3xl font-semibold tabular-nums">{formatClock(seconds)}</span>
+              <div className="ml-auto flex items-center gap-0.5">
+                <IconButton label="-10 s" onClick={() => setProgress((p) => ({ ...p, clock: setClock(p.clock, gameSeconds(p.clock, Date.now()) - 10, Date.now()) }))}>
+                  <span className="text-[11px]">-10</span>
+                </IconButton>
+                <IconButton label="+10 s" onClick={() => setProgress((p) => ({ ...p, clock: setClock(p.clock, gameSeconds(p.clock, Date.now()) + 10, Date.now()) }))}>
+                  <span className="text-[11px]">+10</span>
+                </IconButton>
+                <IconButton label={progress.clock.running ? 'Pausar (Ctrl+Alt+Espacio)' : 'Iniciar (Ctrl+Alt+Espacio)'} onClick={toggleClock}>
+                  {progress.clock.running ? <Pause className="size-4" /> : <Play className="size-4" />}
+                </IconButton>
+                <IconButton label="Reiniciar partida (Ctrl+Alt+R)" onClick={resetGame}>
+                  <RotateCcw className="size-4" />
+                </IconButton>
+              </div>
+            </div>
+            {idealVillagers !== null ? (
+              <div className="mt-1 flex items-center gap-2 text-xs text-foreground/80">
+                <UnitIcon unit="villager" className="size-5" />
+                <span>
+                  Aldeanos ideales ahora: <strong className="tabular-nums">{idealVillagers}</strong>
+                </span>
+                <div className="ml-auto h-1.5 w-20 overflow-hidden rounded bg-foreground/15" title="Ritmo de producción: un aldeano cada 25 s">
+                  <div
+                    className="h-full bg-primary"
+                    style={{ width: `${((seconds % VILLAGER_TRAIN_SECONDS) / VILLAGER_TRAIN_SECONDS) * 100}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
+            {gameClock && hud ? (
+              <p className="mt-1 text-[11px] text-emerald-300/90">
+                {hud.clock.paused ? 'Partida en pausa' : 'Reloj del juego'}
+                {hud.clock.speed ? ` · ${GAME_SPEEDS.find((s) => s.value === hud.clock.speed)?.label ?? hud.clock.speed}` : ''}
+              </p>
+            ) : !progress.clock.running && seconds === 0 ? (
+              <p className="mt-1 text-[11px] text-foreground/60">
+                {settings.readGame
+                  ? 'El reloj arranca solo al leer el del juego. Si no lo lee, Ctrl+Alt+Espacio.'
+                  : 'Iniciá el reloj cuando empiece la partida (Ctrl+Alt+Espacio).'}
+              </p>
+            ) : null}
+          </Panel>
+        ) : null
+    ),
+    game: (
+      settings.panels.game && settings.readGame ? (
+          <Panel title="Partida" background={background} {...collapse('game')}>
+            <GamePanel hud={hud} idealVillagers={idealVillagers} tcIdleSeconds={tcIdleSeconds} />
+          </Panel>
+        ) : null
+    ),
+    build: (
+      settings.panels.build && step && civ ? (
+          <Panel title={`Build · paso ${stepIndex + 1} de ${steps.length} · ${AGE_LABELS[step.age]}`} background={background} {...collapse('build')}>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-start gap-2">
+                <div className="w-10 shrink-0 text-center">
+                  <div className="text-xl leading-none font-semibold text-primary tabular-nums">{step.villagers}</div>
+                  <div className="text-[10px] text-foreground/60">aldeanos</div>
+                </div>
+                <p className="flex-1 text-[13px] leading-snug">{personalize(step.text, civ)}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <GameIcons icons={step.icons} civ={civ} />
+                <ResourceSplit split={step.split} />
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-foreground/70">
+                  Objetivo {formatClock(step.idealSeconds + settings.tolerance)}
+                </span>
+                {status ? <span className={cn('font-medium', status.className)}>{status.text}</span> : null}
+              </div>
+              {settings.showNextStep && next ? (
+                <div className="flex items-start gap-2 border-t border-primary/15 pt-1.5 text-[11px] text-foreground/60">
+                  <span className="w-10 shrink-0 text-center tabular-nums">{next.villagers}</span>
+                  <span className="flex-1">Después: {personalize(next.text, civ)}</span>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between">
+                <IconButton label="Paso anterior (Ctrl+Alt+←)" onClick={() => moveStep(-1)}>
+                  <ChevronLeft className="size-4" />
+                </IconButton>
+                <span className="min-w-0 flex-1 truncate text-center text-[11px] text-foreground/50">
+                  {settings.autoAdvance && settings.readGame && (seen.villagers !== null || seen.age)
+                    ? `Ve ${seen.villagers ?? '—'} aldeanos${seen.estimated ? ' (por población)' : ''}${seen.age ? ` · ${AGE_LABELS[seen.age]}` : ''}`
+                    : 'Ctrl+Alt+→ cuando lo termines'}
+                </span>
+                <IconButton label="Siguiente paso (Ctrl+Alt+→)" onClick={() => moveStep(1)}>
+                  <ChevronRight className="size-4" />
+                </IconButton>
+              </div>
+            </div>
+          </Panel>
+        ) : null
+    ),
+    coach: (
+      settings.panels.coach && step ? (
+          <Panel title="Coach" background={background} {...collapse('coach')}>
+            <ul className="flex flex-col gap-1 text-xs">
+              {upcoming.map((event) => {
+                const inSeconds = event.at - seconds
+                return (
+                  <li key={event.label} className="flex justify-between gap-2">
+                    <span>{event.label}</span>
+                    <span className={cn('tabular-nums', inSeconds < 0 ? 'text-amber-300' : 'text-foreground/80')}>
+                      {inSeconds >= 0 ? `en ${formatClock(inSeconds)}` : `debía ser hace ${formatClock(-inSeconds)}`}
+                    </span>
+                  </li>
+                )
+              })}
+              {remaining < -60 ? (
+                <li className="text-amber-200">Vas atrasado: no frenes el centro urbano y adelantá casas antes de seguir.</li>
+              ) : null}
+              {age === 'dark' ? <li className="text-foreground/70">Casa cada 5 aldeanos para no quedar sin población.</li> : null}
+              {age === 'feudal' ? <li className="text-foreground/70">Explorá la base rival para saber con qué ataca.</li> : null}
+              {ageAtLeast(age, 'castle') ? <li className="text-foreground/70">Más centros urbanos y mejoras de herrería.</li> : null}
+            </ul>
+          </Panel>
+        ) : null
+    ),
+    checklist: (
+      settings.panels.checklist && civ ? (
+          <Panel title={`Checklist · ${AGE_LABELS[age]}`} background={background} {...collapse('checklist')}>
+            <ul className="flex flex-col gap-1">
+              {currentChecklist.map((item) => {
+                const id = `${item.age}:${item.text}`
+                const done = progress.checked.includes(id)
+                return (
+                  <li key={id} className="flex items-center gap-2 text-xs">
+                    <Checkbox
+                      checked={done}
+                      onCheckedChange={(checked) =>
+                        setProgress((prev) => ({
+                          ...prev,
+                          checked: checked ? [...prev.checked, id] : prev.checked.filter((x) => x !== id),
+                        }))
+                      }
+                      aria-label={item.text}
+                      className="border-primary/50"
+                    />
+                    <GameIcons icons={item.icons} civ={civ} className="size-5" />
+                    <span className={cn('flex-1', done && 'text-foreground/40 line-through')}>{item.text}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </Panel>
+        ) : null
+    ),
+    attack: (
+      settings.panels.attack && civ && advice ? (
+          <Panel title="¿Con qué ataco?" icon={<Swords className="size-3.5" />} background={background} {...collapse('attack')}>
+            <div className="mb-2 flex gap-1.5">
+              <NativeSelect
+                value={selection.rival ?? ''}
+                onChange={(key) => setSelection({ ...selection, rival: key || null })}
+                options={[{ value: '', label: 'Rival desconocido' }, ...CIV_OPTIONS]}
+                ariaLabel="Civilización rival"
+                className="min-w-0 flex-1"
+              />
+              <NativeSelect
+                value={progress.ageOverride ?? 'auto'}
+                onChange={(value) => setProgress((prev) => ({ ...prev, ageOverride: value === 'auto' ? null : (value as Age) }))}
+                options={[
+                  { value: 'auto', label: `Edad: ${AGE_LABELS[step?.age ?? 'dark']}` },
+                  ...AGES.filter((a) => a !== 'dark').map((a) => ({ value: a, label: AGE_LABELS[a] })),
+                ]}
+                ariaLabel="Edad"
+                className="w-32"
+              />
+            </div>
+            <ol className="flex flex-col gap-1.5">
+              {advice.recommendations.map((rec, index) => (
+                <li key={rec.line} className="flex items-start gap-2 text-xs">
+                  <UnitIcon unit={rec.unit} className="size-8" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">
+                      {index + 1}. {rec.unitLabel}
+                    </div>
+                    {rec.reasons[0] ? <div className="text-foreground/70">{rec.reasons[0]}</div> : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {advice.threats.length > 0 ? (
+              <div className="mt-2 flex flex-col gap-1 border-t border-primary/15 pt-2 text-xs">
+                <span className="text-foreground/60">Cuidado con:</span>
+                {advice.threats.map((threat) => (
+                  <div key={threat.line} className="flex items-center gap-1.5">
+                    <UnitIcon unit={threat.unit} className="size-6" />
+                    <span className="w-24 truncate text-foreground/80">{unitName(threat.unit)}</span>
+                    <span className="text-foreground/60">→</span>
+                    {threat.answers.length > 0 ? (
+                      threat.answers.map((answer) => <UnitIcon key={answer.line} unit={answer.unit} className="size-6" />)
+                    ) : (
+                      <span className="text-foreground/60">sin respuesta directa en tu árbol</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </Panel>
+        ) : null
+    ),
+  }
+
   return (
     <div
       ref={rootRef}
-      className="w-[340px] p-1 text-foreground select-none"
+      className={cn('p-1 text-foreground select-none', horizontal ? 'w-max' : 'w-[340px]')}
       style={{ zoom: settings.scale } as CSSProperties}
     >
-      <div className="flex flex-col gap-1.5">
+      <div className={horizontal ? 'flex items-start gap-1.5' : 'flex flex-col gap-1.5'}>
+        <div className={horizontal ? 'flex w-[300px] shrink-0 flex-col gap-1.5' : 'contents'}>
         <header
           data-tauri-drag-region
           className="flex cursor-move items-center gap-2 rounded-lg border border-primary/40 px-2 py-1.5"
@@ -380,6 +642,12 @@ export function Overlay() {
           </div>
           <IconButton label="Cambiar civilización o estrategia" onClick={() => setShowSwitcher((v) => !v)} active={showSwitcher}>
             <Shuffle className="size-4" />
+          </IconButton>
+          <IconButton
+            label={horizontal ? 'Ponerlo en columna' : 'Ponerlo en barra horizontal'}
+            onClick={() => setSettings((prev) => ({ ...prev, layout: horizontal ? 'vertical' : 'horizontal' }))}
+          >
+            {horizontal ? <Rows3 className="size-4" /> : <Columns3 className="size-4" />}
           </IconButton>
           <IconButton label="Configuración" onClick={() => setShowSettings((v) => !v)} active={showSettings}>
             <Settings2 className="size-4" />
@@ -459,7 +727,21 @@ export function Overlay() {
           </div>
         ) : null}
 
-        <div className="overlay-scroll flex flex-col gap-1.5 overflow-y-auto" style={{ maxHeight: maxPanelsHeight }}>
+        </div>
+
+        <div
+          ref={panelsRef}
+          className={cn(
+            'overlay-scroll flex gap-1.5',
+            horizontal
+              ? 'items-start overflow-x-auto [&>*]:max-h-[var(--panel-max)] [&>*]:w-[300px] [&>*]:shrink-0 [&>*]:overflow-y-auto' : 'flex-col overflow-y-auto',
+          )}
+          style={
+            (horizontal
+              ? { maxWidth: maxPanelsWidth, ['--panel-max' as string]: `${maxPanelsHeight}px` }
+              : { maxHeight: maxPanelsHeight }) as CSSProperties
+          }
+        >
         {showSwitcher || !civ || !build ? (
           <Panel title="Civilización y estrategia" background={background}>
             <div className="flex flex-col gap-2">
@@ -510,208 +792,19 @@ export function Overlay() {
             />
           </Panel>
         ) : null}
-        {tab === 'game' ? (
-        <>
-        {settings.panels.clock ? (
-          <Panel title="Reloj de partida" background={background} {...collapse('clock')}>
-            <div className="flex items-center gap-2">
-              <span className="text-3xl font-semibold tabular-nums">{formatClock(seconds)}</span>
-              <div className="ml-auto flex items-center gap-0.5">
-                <IconButton label="-10 s" onClick={() => setProgress((p) => ({ ...p, clock: setClock(p.clock, gameSeconds(p.clock, Date.now()) - 10, Date.now()) }))}>
-                  <span className="text-[11px]">-10</span>
-                </IconButton>
-                <IconButton label="+10 s" onClick={() => setProgress((p) => ({ ...p, clock: setClock(p.clock, gameSeconds(p.clock, Date.now()) + 10, Date.now()) }))}>
-                  <span className="text-[11px]">+10</span>
-                </IconButton>
-                <IconButton label={progress.clock.running ? 'Pausar (Ctrl+Alt+Espacio)' : 'Iniciar (Ctrl+Alt+Espacio)'} onClick={toggleClock}>
-                  {progress.clock.running ? <Pause className="size-4" /> : <Play className="size-4" />}
-                </IconButton>
-                <IconButton label="Reiniciar partida (Ctrl+Alt+R)" onClick={resetGame}>
-                  <RotateCcw className="size-4" />
-                </IconButton>
-              </div>
-            </div>
-            {idealVillagers !== null ? (
-              <div className="mt-1 flex items-center gap-2 text-xs text-foreground/80">
-                <UnitIcon unit="villager" className="size-5" />
-                <span>
-                  Aldeanos ideales ahora: <strong className="tabular-nums">{idealVillagers}</strong>
-                </span>
-                <div className="ml-auto h-1.5 w-20 overflow-hidden rounded bg-foreground/15" title="Ritmo de producción: un aldeano cada 25 s">
-                  <div
-                    className="h-full bg-primary"
-                    style={{ width: `${((seconds % VILLAGER_TRAIN_SECONDS) / VILLAGER_TRAIN_SECONDS) * 100}%` }}
-                  />
+        {tab === 'game'
+          ? order.map((key) =>
+              panelNodes[key] ? (
+                <div
+                  key={key}
+                  data-panel={key}
+                  className={cn(horizontal && 'w-[300px] shrink-0', dragging === key && 'opacity-60 ring-2 ring-primary/60 rounded-lg')}
+                >
+                  {panelNodes[key]}
                 </div>
-              </div>
-            ) : null}
-            {gameClock && hud ? (
-              <p className="mt-1 text-[11px] text-emerald-300/90">
-                {hud.clock.paused ? 'Partida en pausa' : 'Reloj del juego'}
-                {hud.clock.speed ? ` · ${GAME_SPEEDS.find((s) => s.value === hud.clock.speed)?.label ?? hud.clock.speed}` : ''}
-              </p>
-            ) : !progress.clock.running && seconds === 0 ? (
-              <p className="mt-1 text-[11px] text-foreground/60">
-                {settings.readGame
-                  ? 'El reloj arranca solo al leer el del juego. Si no lo lee, Ctrl+Alt+Espacio.'
-                  : 'Iniciá el reloj cuando empiece la partida (Ctrl+Alt+Espacio).'}
-              </p>
-            ) : null}
-          </Panel>
-        ) : null}
-
-        {settings.panels.game && settings.readGame ? (
-          <Panel title="Partida" background={background} {...collapse('game')}>
-            <GamePanel hud={hud} idealVillagers={idealVillagers} tcIdleSeconds={tcIdleSeconds} />
-          </Panel>
-        ) : null}
-
-        {settings.panels.build && step && civ ? (
-          <Panel title={`Build · paso ${stepIndex + 1} de ${steps.length} · ${AGE_LABELS[step.age]}`} background={background} {...collapse('build')}>
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-start gap-2">
-                <div className="w-10 shrink-0 text-center">
-                  <div className="text-xl leading-none font-semibold text-primary tabular-nums">{step.villagers}</div>
-                  <div className="text-[10px] text-foreground/60">aldeanos</div>
-                </div>
-                <p className="flex-1 text-[13px] leading-snug">{personalize(step.text, civ)}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <GameIcons icons={step.icons} civ={civ} />
-                <ResourceSplit split={step.split} />
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-foreground/70">
-                  Objetivo {formatClock(step.idealSeconds + settings.tolerance)}
-                </span>
-                {status ? <span className={cn('font-medium', status.className)}>{status.text}</span> : null}
-              </div>
-              {settings.showNextStep && next ? (
-                <div className="flex items-start gap-2 border-t border-primary/15 pt-1.5 text-[11px] text-foreground/60">
-                  <span className="w-10 shrink-0 text-center tabular-nums">{next.villagers}</span>
-                  <span className="flex-1">Después: {personalize(next.text, civ)}</span>
-                </div>
-              ) : null}
-              <div className="flex items-center justify-between">
-                <IconButton label="Paso anterior (Ctrl+Alt+←)" onClick={() => moveStep(-1)}>
-                  <ChevronLeft className="size-4" />
-                </IconButton>
-                <span className="text-[11px] text-foreground/50">Ctrl+Alt+→ cuando lo termines</span>
-                <IconButton label="Siguiente paso (Ctrl+Alt+→)" onClick={() => moveStep(1)}>
-                  <ChevronRight className="size-4" />
-                </IconButton>
-              </div>
-            </div>
-          </Panel>
-        ) : null}
-
-        {settings.panels.coach && step ? (
-          <Panel title="Coach" background={background} {...collapse('coach')}>
-            <ul className="flex flex-col gap-1 text-xs">
-              {upcoming.map((event) => {
-                const inSeconds = event.at - seconds
-                return (
-                  <li key={event.label} className="flex justify-between gap-2">
-                    <span>{event.label}</span>
-                    <span className={cn('tabular-nums', inSeconds < 0 ? 'text-amber-300' : 'text-foreground/80')}>
-                      {inSeconds >= 0 ? `en ${formatClock(inSeconds)}` : `debía ser hace ${formatClock(-inSeconds)}`}
-                    </span>
-                  </li>
-                )
-              })}
-              {remaining < -60 ? (
-                <li className="text-amber-200">Vas atrasado: no frenes el centro urbano y adelantá casas antes de seguir.</li>
-              ) : null}
-              {age === 'dark' ? <li className="text-foreground/70">Casa cada 5 aldeanos para no quedar sin población.</li> : null}
-              {age === 'feudal' ? <li className="text-foreground/70">Explorá la base rival para saber con qué ataca.</li> : null}
-              {ageAtLeast(age, 'castle') ? <li className="text-foreground/70">Más centros urbanos y mejoras de herrería.</li> : null}
-            </ul>
-          </Panel>
-        ) : null}
-
-        {settings.panels.checklist && civ ? (
-          <Panel title={`Checklist · ${AGE_LABELS[age]}`} background={background} {...collapse('checklist')}>
-            <ul className="flex flex-col gap-1">
-              {currentChecklist.map((item) => {
-                const id = `${item.age}:${item.text}`
-                const done = progress.checked.includes(id)
-                return (
-                  <li key={id} className="flex items-center gap-2 text-xs">
-                    <Checkbox
-                      checked={done}
-                      onCheckedChange={(checked) =>
-                        setProgress((prev) => ({
-                          ...prev,
-                          checked: checked ? [...prev.checked, id] : prev.checked.filter((x) => x !== id),
-                        }))
-                      }
-                      aria-label={item.text}
-                      className="border-primary/50"
-                    />
-                    <GameIcons icons={item.icons} civ={civ} className="size-5" />
-                    <span className={cn('flex-1', done && 'text-foreground/40 line-through')}>{item.text}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          </Panel>
-        ) : null}
-
-        {settings.panels.attack && civ && advice ? (
-          <Panel title="¿Con qué ataco?" icon={<Swords className="size-3.5" />} background={background} {...collapse('attack')}>
-            <div className="mb-2 flex gap-1.5">
-              <NativeSelect
-                value={selection.rival ?? ''}
-                onChange={(key) => setSelection({ ...selection, rival: key || null })}
-                options={[{ value: '', label: 'Rival desconocido' }, ...CIV_OPTIONS]}
-                ariaLabel="Civilización rival"
-                className="min-w-0 flex-1"
-              />
-              <NativeSelect
-                value={progress.ageOverride ?? 'auto'}
-                onChange={(value) => setProgress((prev) => ({ ...prev, ageOverride: value === 'auto' ? null : (value as Age) }))}
-                options={[
-                  { value: 'auto', label: `Edad: ${AGE_LABELS[step?.age ?? 'dark']}` },
-                  ...AGES.filter((a) => a !== 'dark').map((a) => ({ value: a, label: AGE_LABELS[a] })),
-                ]}
-                ariaLabel="Edad"
-                className="w-32"
-              />
-            </div>
-            <ol className="flex flex-col gap-1.5">
-              {advice.recommendations.map((rec, index) => (
-                <li key={rec.line} className="flex items-start gap-2 text-xs">
-                  <UnitIcon unit={rec.unit} className="size-8" />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold">
-                      {index + 1}. {rec.unitLabel}
-                    </div>
-                    {rec.reasons[0] ? <div className="text-foreground/70">{rec.reasons[0]}</div> : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {advice.threats.length > 0 ? (
-              <div className="mt-2 flex flex-col gap-1 border-t border-primary/15 pt-2 text-xs">
-                <span className="text-foreground/60">Cuidado con:</span>
-                {advice.threats.map((threat) => (
-                  <div key={threat.line} className="flex items-center gap-1.5">
-                    <UnitIcon unit={threat.unit} className="size-6" />
-                    <span className="w-24 truncate text-foreground/80">{unitName(threat.unit)}</span>
-                    <span className="text-foreground/60">→</span>
-                    {threat.answers.length > 0 ? (
-                      threat.answers.map((answer) => <UnitIcon key={answer.line} unit={answer.unit} className="size-6" />)
-                    ) : (
-                      <span className="text-foreground/60">sin respuesta directa en tu árbol</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </Panel>
-        ) : null}
-        </>
-        ) : null}
+              ) : null,
+            )
+          : null}
         </div>
       </div>
     </div>

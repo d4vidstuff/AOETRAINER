@@ -8,9 +8,7 @@ import {
   ALERT_CONFIRM_MS,
   ALERT_COOLDOWN_MS,
   AlertScheduler,
-  autoStep,
   evaluateAlerts,
-  StableValue,
   TcIdleTracker,
   AlertDisplay,
   ALERT_HIDE_MS,
@@ -210,30 +208,6 @@ describe('centro urbano sin producir', () => {
     // Trabado de casas: avisa la casa, no el centro urbano.
     expect(idle(60, normal, { current: 15, cap: 15 })).not.toContain('tcIdle')
     expect(idle(60, normal, { current: 15, cap: 15 })).toContain('house')
-  })
-})
-
-describe('avance automático de la build', () => {
-  it('avanza con los aldeanos leídos y frena en los pasos del centro urbano', () => {
-    expect(autoStep(steps, 0, null)).toBe(0)
-    expect(autoStep(steps, 0, 5)).toBe(0)
-    const atSix = autoStep(steps, 0, 6)
-    expect(atSix).toBeGreaterThan(0)
-    const far = autoStep(steps, 0, 99)
-    expect(steps[far].tc).toBeDefined()
-    // Nunca retrocede.
-    expect(autoStep(steps, far, 3)).toBe(far)
-  })
-
-  it('solo da por buena una cantidad de aldeanos leída varias veces seguidas', () => {
-    const reading = new StableValue(3)
-    expect(reading.update(6)).toBeNull()
-    expect(reading.update(60)).toBeNull()
-    expect(reading.update(6)).toBeNull()
-    expect(reading.update(6)).toBeNull()
-    expect(reading.update(6)).toBe(6)
-    expect(reading.update(null)).toBeNull()
-    expect(reading.update(7)).toBeNull()
   })
 })
 

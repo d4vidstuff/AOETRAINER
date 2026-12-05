@@ -30,6 +30,8 @@ export interface HudState {
   has_idle: boolean | null
   // Huella del dibujo de cada contador: cambia cuando cambia el número, aunque no se reconozca.
   signatures?: { villagers: string | null; population: string | null }
+  // Escudo de la edad: huella del número romano y si es el "I" de la Alta Edad Media.
+  age?: { signature: string | null; dark: boolean | null }
   known_digits: Record<string, string>
   learned_digits: string
   frame_age: number | null
@@ -388,51 +390,6 @@ export class TcIdleTracker {
     this.value = null
     this.since = null
     this.lastRead = null
-  }
-}
-
-// --- Avance automático de la build ---
-
-/**
- * Paso al que corresponde la cantidad de aldeanos leída. Solo avanza (nunca vuelve) y
- * se detiene en los pasos del centro urbano (telar, subir de edad...), que se confirman
- * a mano porque no se pueden ver en la barra.
- */
-export function autoStep(steps: TimedStep[], current: number, villagers: number | null): number {
-  if (villagers === null) return current
-  let index = current
-  while (index < steps.length - 1 && !steps[index].tc && steps[index].villagers <= villagers) index += 1
-  return index
-}
-
-// Lecturas seguidas iguales que hacen falta para dar por buena la cantidad de aldeanos.
-export const STABLE_READS = 3
-
-/**
- * Da por buena una lectura solo cuando se repite varias veces seguidas (con lecturas cada
- * medio segundo, 1,5 s). Así un número mal leído una vez no hace saltar la build.
- */
-export class StableValue {
-  private value: number | null = null
-  private count = 0
-  private readonly needed: number
-
-  constructor(needed = STABLE_READS) {
-    this.needed = needed
-  }
-
-  update(value: number | null): number | null {
-    if (value === null) {
-      this.value = null
-      this.count = 0
-      return null
-    }
-    if (value === this.value) this.count += 1
-    else {
-      this.value = value
-      this.count = 1
-    }
-    return this.count >= this.needed ? value : null
   }
 }
 
