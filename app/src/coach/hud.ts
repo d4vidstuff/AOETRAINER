@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { coreUrl } from '@/lib/core'
 
 import type { Age } from './lines'
+import { VILLAGER_TRAIN_SECONDS } from './gameData'
 import type { TimedStep } from './timing'
-import { gameSeconds, type ClockState } from './timing'
+import { gameSeconds, tcEventSeconds, type ClockState } from './timing'
 
 // Lectura de la barra del juego que hace el núcleo (ver core/src/aoetrainer_core/hud.py).
 
@@ -109,11 +110,12 @@ export function syncClock(clock: ClockState, hud: HudState | null, now: number):
 
 // --- Avisos ---
 
-export type AlertKey = 'house' | 'idle' | 'floating' | 'ageUp'
+export type AlertKey = 'house' | 'idle' | 'tcIdle' | 'floating' | 'ageUp'
 
 export const ALERT_LABELS: Record<AlertKey, string> = {
   house: 'Casas (población)',
   idle: 'Aldeanos ociosos',
+  tcIdle: 'Centro urbano sin producir',
   floating: 'Recursos acumulados',
   ageUp: 'Subir de edad',
 }
@@ -139,6 +141,17 @@ export interface AlertContext {
   step: TimedStep | undefined
   age: Age
   enabled: Record<AlertKey, boolean>
+  // Segundos de juego sin que suban los aldeanos (ver TcIdleTracker).
+  tcIdleSeconds?: number | null
+}
+
+// Margen sobre el tiempo de un aldeano antes de avisar (segundos de juego).
+export const TC_IDLE_MARGIN = 12
+
+/** Segundos de juego sin producir a partir de los cuales se avisa en el paso actual. */
+export function tcIdleLimit(step: TimedStep | undefined): number {
+  const research = step?.tc ? tcEventSeconds(step.tc) : 0
+  return VILLAGER_TRAIN_SECONDS + TC_IDLE_MARGIN + research
 }
 
 /** Avisos que corresponden a la lectura actual (sin repetir: eso lo decide `AlertScheduler`). */
@@ -155,6 +168,17 @@ export function evaluateAlerts(hud: HudState | null, context: AlertContext): Ale
       const text = free === 1 ? 'Queda 1 lugar de población: hacé una casa' : `Quedan ${free} lugares de población: hacé una casa`
       alerts.push({ key: 'house', text, speech: 'Hacé una casa.', level: 'warning' })
     }
+  }
+
+  const housed = hud.population !== null && hud.population.current >= hud.population.cap
+  const idleFor = context.tcIdleSeconds ?? null
+  if (enabled.tcIdle && !housed && idleFor !== null && idleFor >= tcIdleLimit(context.step)) {
+    alerts.push({
+      key: 'tcIdle',
+      text: `Centro urbano sin producir hace ${Math.floor(idleFor)} s`,
+      speech: 'Centro urbano inactivo.',
+      level: 'danger',
+    })
   }
 
   if (enabled.idle && hud.has_idle) {
@@ -187,7 +211,13 @@ export function evaluateAlerts(hud: HudState | null, context: AlertContext): Ale
 }
 
 // Cada aviso se repite como mucho cada tantos segundos reales mientras siga activo.
-export const ALERT_COOLDOWN_MS: Record<AlertKey, number> = { house: 20_000, idle: 15_000, floating: 45_000, ageUp: 30_000 }
+export const ALERT_COOLDOWN_MS: Record<AlertKey, number> = {
+  house: 20_000,
+  idle: 15_000,
+  tcIdle: 20_000,
+  floating: 45_000,
+  ageUp: 30_000,
+}
 // Un aviso tiene que mantenerse este tiempo antes de hablar (evita lecturas sueltas).
 export const ALERT_CONFIRM_MS = 1_500
 
@@ -212,6 +242,42 @@ export class AlertScheduler {
       due.push(alert)
     }
     return due
+  }
+}
+
+// --- Centro urbano inactivo ---
+
+/**
+ * Mide cuánto tiempo de juego pasó sin que suban los aldeanos (o la población, si los
+ * aldeanos todavía no se pueden leer). Usa el reloj del juego, así que en pausa no avanza.
+ */
+export class TcIdleTracker {
+  private source: 'villagers' | 'population' | null = null
+  private count: number | null = null
+  private since: number | null = null
+
+  update(hud: HudState | null): number | null {
+    if (!hud || hud.status !== 'reading' || hud.clock.seconds === null) return null
+    const now = hud.clock.seconds
+    const source = hud.villagers !== null ? 'villagers' : hud.population ? 'population' : null
+    const value = source === 'villagers' ? hud.villagers : (hud.population?.current ?? null)
+    if (source === null || value === null) return this.since === null ? null : Math.max(0, now - this.since)
+    // Primera lectura, otra fuente o el reloj volvió atrás (partida nueva): se empieza de cero.
+    if (this.since === null || this.source !== source || now < this.since - 5) {
+      this.source = source
+      this.count = value
+      this.since = now
+      return 0
+    }
+    if (this.count !== null && value > this.count) this.since = now
+    this.count = value
+    return Math.max(0, now - this.since)
+  }
+
+  reset(): void {
+    this.source = null
+    this.count = null
+    this.since = null
   }
 }
 

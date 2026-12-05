@@ -18,6 +18,7 @@ import { buildById, GENERAL_CHECKLIST } from '@/coach/builds'
 import {
   AlertScheduler,
   autoStep,
+  TcIdleTracker,
   evaluateAlerts,
   hudClockAvailable,
   syncClock,
@@ -174,9 +175,11 @@ export function Overlay() {
     latest.current = { progress, steps, stepIndex, step, age, settings }
   })
   const scheduler = useRef(new AlertScheduler())
+  const tcTracker = useRef(new TcIdleTracker())
+  const [tcIdleSeconds, setTcIdleSeconds] = useState<number | null>(null)
   const alerts: Alert[] = useMemo(
-    () => evaluateAlerts(hud, { step, age, enabled: settings.alerts }),
-    [hud, step, age, settings.alerts],
+    () => evaluateAlerts(hud, { step, age, enabled: settings.alerts, tcIdleSeconds }),
+    [hud, step, age, settings.alerts, tcIdleSeconds],
   )
 
   useEffect(() => {
@@ -204,7 +207,9 @@ export function Overlay() {
       if (target !== index) setProgress((prev) => ({ ...prev, step: target, ageOverride: null }))
     }
 
-    const active = evaluateAlerts(hud, { step: currentStep, age: currentAge, enabled: config.alerts })
+    const idleFor = tcTracker.current.update(hud)
+    setTcIdleSeconds(idleFor)
+    const active = evaluateAlerts(hud, { step: currentStep, age: currentAge, enabled: config.alerts, tcIdleSeconds: idleFor })
     const due = scheduler.current.update(active, nowMs)
     if (config.voice) due.forEach((alert) => speak(alert.speech))
   }, [hud, setProgress, setSettings])
@@ -306,7 +311,7 @@ export function Overlay() {
           {civ ? <CivIcon civ={civ} className="pointer-events-none size-6" /> : null}
           <div data-tauri-drag-region className="min-w-0 flex-1">
             <div data-tauri-drag-region className="truncate text-xs font-semibold">
-              {civ ? civ.name : 'AOETRAINER'}
+              {civ ? civ.name : 'AoE2 Trainer'}
             </div>
             <div data-tauri-drag-region className="truncate text-[11px] text-white/60">
               {build && civ ? personalize(build.name, civ) : 'Elegí civilización y estrategia'}
@@ -333,6 +338,12 @@ export function Overlay() {
         {ghost ? (
           <div className="rounded-md px-2 py-1 text-[11px] text-white/80" style={{ background }}>
             Modo fantasma: los clics pasan al juego. Ctrl+Alt+F para salir.
+          </div>
+        ) : null}
+
+        {hud?.status === 'reading' && hud.clock.paused ? (
+          <div role="status" className="rounded-lg border border-amber-200/40 bg-black/70 px-2.5 py-1.5 text-center font-heading text-sm font-semibold tracking-wider text-amber-100">
+            Partida en pausa
           </div>
         ) : null}
 

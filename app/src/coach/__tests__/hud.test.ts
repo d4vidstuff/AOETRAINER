@@ -8,6 +8,8 @@ import {
   AlertScheduler,
   autoStep,
   evaluateAlerts,
+  TcIdleTracker,
+  tcIdleLimit,
   syncClock,
   type AlertContext,
   type HudState,
@@ -34,7 +36,7 @@ function hudState(overrides: Partial<HudState> = {}): HudState {
   }
 }
 
-const ALL_ALERTS = { house: true, idle: true, floating: true, ageUp: true }
+const ALL_ALERTS = { house: true, idle: true, tcIdle: true, floating: true, ageUp: true }
 const STOPPED: ClockState = { running: false, baseGameSeconds: 0, startedAt: null, speed: 1.7 }
 
 const civ = civByKey('britons')!
@@ -131,6 +133,48 @@ describe('avisos', () => {
     // Si el aviso desaparece, hay que volver a confirmarlo.
     expect(scheduler.update([], 100_000)).toEqual([])
     expect(scheduler.update(idle, 100_500)).toEqual([])
+  })
+})
+
+describe('centro urbano sin producir', () => {
+  const at = (seconds: number, villagers: number | null, population: { current: number; cap: number } | null = null) =>
+    hudState({ clock: { ...hudState().clock, seconds }, villagers, population })
+
+  it('cuenta el tiempo de juego desde el último aldeano', () => {
+    const tracker = new TcIdleTracker()
+    expect(tracker.update(at(100, 10))).toBe(0)
+    expect(tracker.update(at(120, 10))).toBe(20)
+    expect(tracker.update(at(125, 11))).toBe(0)
+    expect(tracker.update(at(160, 11))).toBe(35)
+    // Si muere un aldeano no se reinicia.
+    expect(tracker.update(at(170, 10))).toBe(45)
+    // En pausa el reloj del juego no avanza, así que el tiempo tampoco.
+    expect(tracker.update(at(170, 10))).toBe(45)
+    // Partida nueva: el reloj vuelve atrás.
+    expect(tracker.update(at(2, 3))).toBe(0)
+  })
+
+  it('usa la población si los aldeanos no se pueden leer', () => {
+    const tracker = new TcIdleTracker()
+    expect(tracker.update(at(100, null, { current: 11, cap: 15 }))).toBe(0)
+    expect(tracker.update(at(130, null, { current: 11, cap: 15 }))).toBe(30)
+    expect(tracker.update(at(131, null, { current: 12, cap: 15 }))).toBe(0)
+    expect(tracker.update(null)).toBeNull()
+  })
+
+  it('avisa pasado el tiempo de un aldeano, más el de la investigación del paso', () => {
+    const normal = steps.find((s) => !s.tc)!
+    const loom = steps.find((s) => s.tc === 'loom')!
+    const idle = (seconds: number, step = normal, population = { current: 10, cap: 15 }) =>
+      evaluateAlerts(hudState({ population }), context({ step, tcIdleSeconds: seconds })).map((a) => a.key)
+    expect(tcIdleLimit(normal)).toBe(37)
+    expect(idle(30)).not.toContain('tcIdle')
+    expect(idle(40)).toContain('tcIdle')
+    expect(idle(40, loom)).not.toContain('tcIdle')
+    expect(idle(70, loom)).toContain('tcIdle')
+    // Trabado de casas: avisa la casa, no el centro urbano.
+    expect(idle(60, normal, { current: 15, cap: 15 })).not.toContain('tcIdle')
+    expect(idle(60, normal, { current: 15, cap: 15 })).toContain('house')
   })
 })
 

@@ -20,13 +20,16 @@ const CORE_LABEL = { starting: 'Iniciando núcleo…', ready: 'Núcleo listo', o
 export function AppSidebar() {
   const { page, go, version, core } = useApp()
   return (
-    <Sidebar collapsible="none" className="h-svh border-r">
+    <Sidebar collapsible="none" className="h-svh border-r bg-gradient-to-b from-sidebar to-[oklch(0.12_0.016_48)]">
       <SidebarHeader className="px-3 pt-4 pb-2">
         <div className="flex items-center gap-2.5">
           <img src="/icon.png" alt="" className="size-9 rounded-md" draggable={false} />
           <div className="min-w-0">
-            <div className="font-heading text-base font-semibold tracking-wide text-primary">AOETRAINER</div>
-            <div className="text-[11px] text-muted-foreground">Age of Empires II: DE{version ? ` · v${version}` : ''}</div>
+            <div className="font-heading text-base leading-tight font-semibold tracking-wide text-primary">AoE2 Trainer</div>
+            <div className="text-[11px] text-muted-foreground">
+              by <span className="font-medium text-sidebar-foreground">nachito</span>
+              {version ? ` · v${version}` : ''}
+            </div>
           </div>
         </div>
       </SidebarHeader>
@@ -41,7 +44,7 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       isActive={page === item.id}
                       onClick={() => go(item.id)}
-                      className="h-10 gap-2.5 data-[active=true]:text-primary"
+                      className="h-10 gap-2.5 data-[active=true]:text-primary data-[active=true]:shadow-[inset_3px_0_0_var(--primary)]"
                     >
                       <img
                         src={iconUrl(item.icon)}

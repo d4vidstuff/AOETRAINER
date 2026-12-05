@@ -263,6 +263,21 @@ def test_pause_freezes_the_clock(tmp_path):
     assert all(abs(game - seconds) <= 1.6 for game, seconds, *_ in errors)
 
 
+def test_pause_is_detected_quickly_and_never_while_running(tmp_path):
+    bitmaps = clock_bitmaps()
+    for speed in (1.0, 1.5, 1.7, 2.0):
+        service = new_service(tmp_path / str(speed))
+        errors = simulate(service, start=0, end=3 * 60, speed=speed, bitmaps=bitmaps, pause=(100, 15))
+        # Nunca marca pausa con el juego corriendo, salvo el segundo de juego que tarda el
+        # reloj en moverse al reanudar.
+        wrong = [e for e in errors if e[3] and not e[4]]
+        assert all(100 <= e[0] < 101 for e in wrong), (speed, wrong)
+        # Detecta la pausa en menos de 2,5 segundos reales (5 capturas).
+        frozen = [e for e in errors if e[4]]
+        first_paused = next(i for i, e in enumerate(frozen) if e[3])
+        assert first_paused <= 5, (speed, first_paused)
+
+
 def test_new_game_restarts_the_clock(tmp_path):
     bitmaps = clock_bitmaps()
     service = new_service(tmp_path)

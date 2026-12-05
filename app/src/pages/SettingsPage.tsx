@@ -165,11 +165,11 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
           <p>
-            AOETRAINER es un asistente personal para Age of Empires II: Definitive Edition: coach en vivo con overlay y
+            AoE2 Trainer by nachito es un asistente personal para Age of Empires II: Definitive Edition: coach en vivo con overlay y
             análisis de replays.
           </p>
           <p>
-            Age of Empires II © Microsoft Corporation. AOETRAINER se creó bajo las{' '}
+            Age of Empires II © Microsoft Corporation. AoE2 Trainer se creó bajo las{' '}
             <button
               type="button"
               className="text-primary underline-offset-2 hover:underline"

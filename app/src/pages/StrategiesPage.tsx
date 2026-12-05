@@ -133,7 +133,7 @@ function StrategyRow({
             <Badge variant="outline" className="font-normal">
               {strategy.build.difficulty}
             </Badge>
-            {rank === 1 ? <Badge className="font-normal">Recomendada</Badge> : null}
+            {rank === 1 ? <Badge className="bg-crimson font-normal text-crimson-foreground">Recomendada</Badge> : null}
           </div>
           <p className="text-sm text-muted-foreground">{strategy.summary}</p>
         </div>

@@ -25,7 +25,11 @@ from .hud import Glyph, Match, Template, _similarity
 STANDARD_SPEEDS = (1.0, 1.5, 1.7, 2.0)
 SPEED_SNAP = 0.05  # 5 %
 MIN_SPEED_SPAN = 20.0  # segundos de juego entre lecturas para estimar la velocidad (error < 5 %)
-PAUSE_AFTER = 2.5  # segundos reales sin cambios en el reloj
+PAUSE_AFTER = 2.5  # segundos reales sin cambios en el reloj, si no se conoce la velocidad
+# Con la velocidad conocida, el reloj cambia cada 1/velocidad segundos reales: si pasan dos
+# cambios sin que se mueva (más un margen por la captura cada medio segundo), está en pausa.
+PAUSE_TICKS = 2.0
+PAUSE_MARGIN = 0.4
 ANCHOR_MAX_AGE = 90.0
 LEARN_SAMPLES = 3
 LEARN_CONSISTENCY = 0.95
@@ -132,8 +136,14 @@ class ClockTracker:
             self.last_signature = signature
             self.last_change = now
             self.paused = False
-        elif self.last_change is not None and now - self.last_change >= PAUSE_AFTER:
+        elif self.last_change is not None and now - self.last_change >= self.pause_after():
             self.paused = True
+
+    def pause_after(self) -> float:
+        speed = self.current_speed()
+        if not speed:
+            return PAUSE_AFTER
+        return min(PAUSE_AFTER, PAUSE_TICKS / speed + PAUSE_MARGIN)
 
     # --- lecturas ---
 

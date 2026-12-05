@@ -69,7 +69,7 @@ fn ensure_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     }
     // La interfaz detecta por la etiqueta de la ventana que tiene que mostrar el overlay.
     let mut builder = WebviewWindowBuilder::new(app, OVERLAY, WebviewUrl::App("index.html".into()))
-        .title("AOETRAINER · Overlay")
+        .title("AoE2 Trainer · Overlay")
         .transparent(true)
         .decorations(false)
         .always_on_top(true)

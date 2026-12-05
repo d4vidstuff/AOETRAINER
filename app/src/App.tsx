@@ -55,9 +55,9 @@ function Shell() {
   const info = pageInfo(page)
   const Page = PAGE_COMPONENTS[page]
   return (
-    <SidebarProvider className="h-svh overflow-hidden">
+    <SidebarProvider className="h-svh overflow-hidden bg-transparent">
       <AppSidebar />
-      <SidebarInset className="min-w-0 overflow-hidden">
+      <SidebarInset className="min-w-0 overflow-hidden bg-transparent">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-background/80 px-6 py-3 backdrop-blur">
           <div className="flex min-w-0 items-center gap-3">
             <img src={iconUrl(info.icon)} alt="" className="size-9 shrink-0 rounded ring-1 ring-primary/40" draggable={false} />

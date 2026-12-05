@@ -1,4 +1,4 @@
-# AOETRAINER
+# AoE2 Trainer by nachito (AOETRAINER)
 
 Asistente personal para **Age of Empires II: Definitive Edition** (versión Xbox / Microsoft Store en PC), pensado para practicar contra la IA.
 

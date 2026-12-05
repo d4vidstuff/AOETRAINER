@@ -107,7 +107,7 @@ export function UpdateNotice({ updater }: { updater: Updater }) {
           {phase === 'installing' ? (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <LoaderCircle className="size-3.5 animate-spin" />
-              Instalando. AOETRAINER se va a cerrar y volver a abrir sola.
+              Instalando. AoE2 Trainer se va a cerrar y volver a abrir solo.
             </p>
           ) : null}
         </CardContent>

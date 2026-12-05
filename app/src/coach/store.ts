@@ -61,7 +61,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   readGame: true,
   autoAdvance: true,
   voice: true,
-  alerts: { house: true, idle: true, floating: true, ageUp: true },
+  alerts: { house: true, idle: true, tcIdle: true, floating: true, ageUp: true },
   collapsed: {},
 }
 

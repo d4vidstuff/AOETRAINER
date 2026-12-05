@@ -318,7 +318,7 @@ fn launch_installer(path: &Path) -> Result<(), String> {
     };
     if result as isize <= 32 {
         return Err(format!(
-            "No se pudo abrir el instalador (código {}). Cerrá y volvé a abrir AOETRAINER.",
+            "No se pudo abrir el instalador (código {}). Cerrá y volvé a abrir la app.",
             result as isize
         ));
     }
