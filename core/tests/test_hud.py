@@ -348,7 +348,7 @@ def test_reading_state_and_unknown_samples(tmp_path):
     assert state["resources"] == {"wood": 200, "food": 260, "gold": 100, "stone": 200}
     assert state["population"] == {"current": 4, "cap": 5}
     assert state["clock"]["source"] == "read"
-    assert state["known_digits"]["clock"] == "0235"
+    assert state["known_digits"]["clock"] == "012345679"
 
     # Un 7 en la madera no se conoce: queda sin leer y se guarda como muestra.
     canvas = Canvas()

@@ -4,8 +4,9 @@ Uso:
     python scripts/build_hud_glyphs.py tests/fixtures/hud
 
 La carpeta tiene recortes de la franja superior (1110 x 50, de pantallas de 1920 x 1080)
-y un `labels.json` con lo que dice cada región, por ejemplo {"food": "260"}. Escribe
-`src/aoetrainer_core/hud_glyphs.py`. No editar ese archivo a mano.
+y un `labels.json` con lo que dice cada región, por ejemplo {"food": "260"}. Si además hay un
+`learned-glyphs.json` (el que la app guarda al aprender dígitos durante las partidas), se suman
+esas plantillas. Escribe `src/aoetrainer_core/hud_glyphs.py`. No editar ese archivo a mano.
 """
 
 from __future__ import annotations
@@ -35,6 +36,18 @@ def main(folder: str) -> None:
     base = Path(folder)
     labels: dict[str, dict[str, str]] = json.loads((base / "labels.json").read_text(encoding="utf-8"))
     templates: list[Template] = []
+
+    def add(candidate: Template) -> None:
+        duplicate = any(
+            t.label == candidate.label
+            and t.font == candidate.font
+            and (t.width, t.height) == (candidate.width, candidate.height)
+            and _similarity(t.grid, candidate.grid) >= DUPLICATE
+            for t in templates
+        )
+        if not duplicate:
+            templates.append(candidate)
+
     for file_name, regions in sorted(labels.items()):
         frame = load_frame(base / file_name)
         for region_name, text in regions.items():
@@ -47,16 +60,16 @@ def main(folder: str) -> None:
             for glyph, label in zip(glyphs, text):
                 if label == ":":
                     continue
-                candidate = Template(label, region.font, glyph.width, glyph.height, glyph.grid)
-                duplicate = any(
-                    t.label == label
-                    and t.font == region.font
-                    and (t.width, t.height) == (candidate.width, candidate.height)
-                    and _similarity(t.grid, candidate.grid) >= DUPLICATE
-                    for t in templates
-                )
-                if not duplicate:
-                    templates.append(candidate)
+                add(Template(label, region.font, glyph.width, glyph.height, glyph.grid))
+
+    learned_path = base / "learned-glyphs.json"
+    if learned_path.exists():
+        learned = json.loads(learned_path.read_text(encoding="utf-8"))
+        if learned.get("screen") != [1920, 1080]:
+            raise SystemExit(f"{learned_path.name}: resolución {learned.get('screen')}, se esperaba [1920, 1080]")
+        for font, items in learned["fonts"].items():
+            for item in items:
+                add(Template(item["label"], font, item["w"], item["h"], tuple(item["grid"])))
 
     fonts: dict[str, list[dict]] = {}
     for t in sorted(templates, key=lambda t: (t.font, t.label, t.width, t.height)):
