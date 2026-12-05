@@ -11,19 +11,21 @@ Más adelante, un **coach conversacional** (Claude con *tool use*) que consulta 
 
 ## Estado
 
-Primer intento de la fase 1: la app de escritorio ya analiza replays.
+Primer intento de la fase 1: la app de escritorio ya analiza replays. [Última release](https://github.com/d4vidstuff/AOETRAINER/releases/latest).
 
 - [Plan de ingeniería](docs/plan-de-ingenieria.md)
 - [Decisiones y supuestos](docs/decisiones.md)
 
 ## Descargar el `.exe`
 
-Cada cambio en `main` o en un pull request compila la app en GitHub Actions ([workflow](.github/workflows/build.yml)). En la pestaña **Actions**, abrí la última ejecución exitosa de *Build* y descargá:
+Cada push a `main` compila la app en GitHub Actions y publica una [release](https://github.com/d4vidstuff/AOETRAINER/releases/latest) con dos archivos:
 
-- **AOETRAINER-instalador:** instalador `.exe` (NSIS).
-- **AOETRAINER-portable:** `aoetrainer.exe` y `aoetrainer-core.exe`; deben quedar en la misma carpeta.
+- **`AOETRAINER_<versión>_x64-setup.exe`:** instalador para Windows.
+- **`AOETRAINER_<versión>_x64-portable.zip`:** versión sin instalar; descomprimí la carpeta completa y abrí `aoetrainer.exe`.
 
-Requiere Windows 10 u 11 con WebView2 (viene con Windows; el instalador lo descarga si falta).
+Requiere Windows 10 u 11 con WebView2 (viene con Windows; el instalador lo descarga si falta). La versión instalada se ve junto al nombre de la app.
+
+La versión de cada release es `MAYOR.MENOR` de `app/src-tauri/tauri.conf.json` más el número de ejecución del workflow (por ejemplo `v0.1.7`).
 
 ## Estructura
 

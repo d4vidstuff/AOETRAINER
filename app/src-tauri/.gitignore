@@ -5,3 +5,6 @@
 
 # El sidecar se genera con core/scripts/build_sidecar.py
 /binaries/
+
+# Generado por CI con la versión de cada release
+/release.conf.json

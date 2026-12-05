@@ -1,3 +1,5 @@
+import { getVersion } from '@tauri-apps/api/app'
+import { isTauri } from '@tauri-apps/api/core'
 import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -24,6 +26,14 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ report: MatchReport; fileName: string } | null>(null)
+  const [version, setVersion] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isTauri()) return
+    getVersion()
+      .then(setVersion)
+      .catch(() => setVersion(null))
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -59,7 +69,10 @@ export default function App() {
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">AOETRAINER</h1>
+            <h1 className="text-lg font-semibold tracking-tight">
+              AOETRAINER
+              {version ? <span className="ml-2 text-xs font-normal text-muted-foreground">v{version}</span> : null}
+            </h1>
             <p className="text-sm text-muted-foreground">Análisis post-partida · Age of Empires II: DE</p>
           </div>
           <Badge variant={status === 'ready' ? 'secondary' : status === 'offline' ? 'destructive' : 'outline'}>
