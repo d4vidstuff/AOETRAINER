@@ -694,7 +694,7 @@ export function Overlay() {
                     setSelection({ ...selection, build: id || null })
                     setProgress((prev) => ({ ...prev, step: 0 }))
                   }}
-                  options={[{ value: '', label: 'Estrategia…' }, ...strategies.map((s) => ({ value: s.build.id, label: s.name }))]}
+                  options={[{ value: '', label: 'Estrategia…' }, ...strategies.map((s) => ({ value: s.build.id, label: `${s.tier} · ${s.name}` }))]}
                   ariaLabel="Estrategia"
                 />
               ) : null}

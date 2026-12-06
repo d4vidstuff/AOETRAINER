@@ -75,7 +75,8 @@ function LiveTest() {
   )
 }
 
-export function ReadingPage() {
+/** Prueba en vivo, requisitos y números para enseñarle. Va dentro de Configuración. */
+export function ReadingSettings() {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-4">

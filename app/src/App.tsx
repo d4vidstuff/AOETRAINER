@@ -17,7 +17,6 @@ import { HistoryPage } from '@/pages/HistoryPage'
 import { HomePage } from '@/pages/HomePage'
 import { OverlayPage } from '@/pages/OverlayPage'
 import { PlayersPage } from '@/pages/PlayersPage'
-import { ReadingPage } from '@/pages/ReadingPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StrategiesPage } from '@/pages/StrategiesPage'
 
@@ -25,7 +24,6 @@ const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   home: HomePage,
   strategies: StrategiesPage,
   overlay: OverlayPage,
-  reading: ReadingPage,
   analyze: AnalyzePage,
   'coach-ai': CoachAiPage,
   players: PlayersPage,

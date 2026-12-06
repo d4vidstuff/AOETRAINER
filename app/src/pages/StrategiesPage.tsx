@@ -1,15 +1,15 @@
-import { ExternalLink, MonitorUp } from 'lucide-react'
-import { useMemo } from 'react'
+import { ChevronDown, ExternalLink, MonitorUp } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { BuildTimeline } from '@/components/coach/BuildTimeline'
 import { CivPicker } from '@/components/coach/CivPicker'
 import { TAG_LABELS } from '@/coach/civFilter'
 import { CivSelect } from '@/components/coach/CivSelect'
 import { CivIcon, GameImage } from '@/components/coach/GameIcon'
-import { civByKey, type Civ } from '@/coach/gameData'
+import { civByKey, gameData, type Civ } from '@/coach/gameData'
 import { isDesktop, openExternal, openOverlay, youtubeSearchUrl } from '@/coach/native'
 import {
   DEFAULT_PROGRESS,
@@ -21,7 +21,7 @@ import {
   useRecentCivs,
   useSelection,
 } from '@/coach/store'
-import { iconForLine, strategiesFor, type Strategy } from '@/coach/strategies'
+import { iconForLine, strategiesFor, TIER_LABELS, TIERS, type Strategy, type Tier } from '@/coach/strategies'
 import { formatClock, timeline } from '@/coach/timing'
 import { cn } from '@/lib/utils'
 
@@ -81,86 +81,168 @@ function CivHeader({ civ, rival, onRival }: { civ: Civ; rival: string | null; on
   )
 }
 
-function StrategyRow({
+const TIER_STYLES: Record<Tier, string> = {
+  S: 'bg-crimson text-crimson-foreground',
+  A: 'bg-amber-700 text-amber-50',
+  B: 'bg-primary text-primary-foreground',
+  C: 'bg-emerald-800 text-emerald-50',
+  D: 'bg-slate-700 text-slate-100',
+}
+
+function StrategyItem({
   strategy,
   civ,
-  rank,
-  selected,
-  onChoose,
+  chosen,
+  open,
+  onToggle,
 }: {
   strategy: Strategy
   civ: Civ
-  rank: number
-  selected: boolean
-  onChoose: () => void
+  chosen: boolean
+  open: boolean
+  onToggle: () => void
 }) {
   const steps = useMemo(() => timeline(strategy.build, civ.start_villagers), [strategy.build, civ.start_villagers])
   const feudal = steps.find((s) => s.tc === 'feudal_age')
   const castle = steps.find((s) => s.tc === 'castle_age')
+  const imperial = steps.find((s) => s.tc === 'imperial_age')
   const units = strategy.build.requires
     .map((line) => iconForLine(civ, line))
     .filter((icon): icon is string => icon !== null)
+  const panelId = `build-${strategy.build.id}`
+  const itemRef = useRef<HTMLLIElement>(null)
+
+  // Al desplegarla, que se vea desde el título (si estaba abajo, la build quedaba fuera de pantalla).
+  useEffect(() => {
+    if (open) itemRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [open])
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onChoose}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onChoose()
-        }
-      }}
-      aria-pressed={selected}
-      className={cn(
-        'flex cursor-pointer flex-col gap-2 rounded-xl border p-3 transition-colors outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring',
-        selected && 'border-primary/70 bg-primary/10 hover:bg-primary/15',
-      )}
-    >
-      <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            'flex size-7 shrink-0 items-center justify-center rounded-full border font-heading text-sm font-semibold',
-            selected ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground',
-          )}
-        >
-          {rank}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">{strategy.name}</span>
-            <Badge variant="outline" className="font-normal">
-              {strategy.build.difficulty}
-            </Badge>
-            {rank === 1 ? <Badge className="bg-crimson font-normal text-crimson-foreground">Recomendada</Badge> : null}
-          </div>
-          <p className="text-sm text-muted-foreground">{strategy.summary}</p>
-        </div>
+    <li ref={itemRef} className={cn('scroll-mt-3 rounded-lg border bg-card/40 transition-colors', chosen && 'border-primary/60 bg-primary/5')}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <div className="flex shrink-0 gap-1">
-          {units.map((icon) => (
-            <GameImage key={icon} src={icon} label="" className="size-9" />
-          ))}
+          {units.length > 0 ? (
+            units.map((icon) => <GameImage key={icon} src={icon} label="" className="size-8" />)
+          ) : strategy.build.needsUnique && civ.unique_units[0] ? (
+            <GameImage src={civ.unique_units[0].icon} label="" className="size-8" />
+          ) : (
+            <GameImage src={gameData.units.villager.icon} label="" className="size-8" />
+          )}
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-10 text-xs text-muted-foreground">
-        {feudal ? (
-          <span>
-            Clic a Feudal <strong className="text-foreground tabular-nums">{formatClock(feudal.idealSeconds)}</strong>
-          </span>
-        ) : null}
-        {castle ? (
-          <span>
-            Clic a Castillos <strong className="text-foreground tabular-nums">{formatClock(castle.idealSeconds)}</strong>
-          </span>
-        ) : null}
-        <span>{strategy.build.steps.length} pasos</span>
-        {strategy.reasons.slice(0, 2).map((reason) => (
-          <span key={reason} className="text-primary/90">
-            ◆ {reason}
-          </span>
-        ))}
-      </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-semibold">{strategy.name}</span>
+            {chosen ? <Badge className="font-normal">Elegida</Badge> : null}
+          </div>
+          <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+            <span>{strategy.build.difficulty}</span>
+            {feudal ? (
+              <span>
+                Feudal <strong className="text-foreground tabular-nums">{formatClock(feudal.idealSeconds)}</strong>
+              </span>
+            ) : null}
+            {castle ? (
+              <span>
+                Castillos <strong className="text-foreground tabular-nums">{formatClock(castle.idealSeconds)}</strong>
+              </span>
+            ) : null}
+            {imperial ? (
+              <span>
+                Imperial <strong className="text-foreground tabular-nums">{formatClock(imperial.idealSeconds)}</strong>
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+      {open ? (
+        <div id={panelId} className="flex flex-col gap-4 border-t px-3 pt-3 pb-4">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm">{strategy.summary}</p>
+            {strategy.reasons.length > 0 ? (
+              <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+                {strategy.reasons.slice(0, 3).map((reason) => (
+                  <li key={reason} className="flex gap-2">
+                    <span className="mt-1 size-1.5 shrink-0 rotate-45 bg-primary/80" aria-hidden />
+                    {reason}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              Tiempos ideales con producción continua de aldeanos. Referencia: {strategy.build.reference}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void openOverlay()}>
+                <MonitorUp data-icon="inline-start" />
+                {isDesktop ? 'Abrir overlay' : 'Vista previa'}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => void openExternal(youtubeSearchUrl(strategy.build.youtube))}>
+                <ExternalLink data-icon="inline-start" />
+                Videos
+              </Button>
+            </div>
+          </div>
+          <BuildTimeline steps={steps} civ={civ} />
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
+function TierList({
+  strategies,
+  civ,
+  chosenId,
+  openId,
+  onToggle,
+}: {
+  strategies: Strategy[]
+  civ: Civ
+  chosenId: string | null
+  openId: string | null
+  onToggle: (id: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {TIERS.map((tier) => {
+        const items = strategies.filter((s) => s.tier === tier)
+        if (items.length === 0) return null
+        return (
+          <section key={tier} className="flex gap-3" aria-label={`Tier ${tier}`}>
+            <div
+              className={cn(
+                'flex w-12 shrink-0 flex-col items-center justify-start rounded-lg pt-2 font-heading text-2xl font-bold',
+                TIER_STYLES[tier],
+              )}
+              title={TIER_LABELS[tier]}
+            >
+              {tier}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="text-xs text-muted-foreground">{TIER_LABELS[tier]}</span>
+              <ul className="flex flex-col gap-1.5">
+                {items.map((strategy) => (
+                  <StrategyItem
+                    key={strategy.build.id}
+                    strategy={strategy}
+                    civ={civ}
+                    chosen={chosenId === strategy.build.id}
+                    open={openId === strategy.build.id}
+                    onToggle={() => onToggle(strategy.build.id)}
+                  />
+                ))}
+              </ul>
+            </div>
+          </section>
+        )
+      })}
     </div>
   )
 }
@@ -174,7 +256,7 @@ export function StrategiesPage() {
   const civ = civByKey(selection.civ)
   const strategies = useMemo(() => (civ ? strategiesFor(civ) : []), [civ])
   const chosen = strategies.find((s) => s.build.id === selection.build) ?? null
-  const steps = useMemo(() => (civ && chosen ? timeline(chosen.build, civ.start_villagers) : []), [civ, chosen])
+  const [openId, setOpenId] = useState<string | null>(null)
 
   function chooseCiv(key: string) {
     const next = civByKey(key)
@@ -183,12 +265,23 @@ export function StrategiesPage() {
     const keep = options.some((s) => s.build.id === selection.build)
     setSelection({ ...selection, civ: key, build: keep ? selection.build : (options[0]?.build.id ?? null) })
     setRecents(pushRecent(recents, key))
+    setOpenId(null)
   }
 
   function chooseBuild(id: string) {
     if (selection.build === id) return
     setSelection({ ...selection, build: id })
     setProgress({ ...DEFAULT_PROGRESS, clock: { ...DEFAULT_PROGRESS.clock, speed: settings.speed } })
+  }
+
+  // Al tocar una estrategia se elige y se despliega su build; tocarla abierta la cierra.
+  function toggle(id: string) {
+    if (openId === id) {
+      setOpenId(null)
+      return
+    }
+    chooseBuild(id)
+    setOpenId(id)
   }
 
   return (
@@ -218,46 +311,20 @@ export function StrategiesPage() {
               <CardHeader>
                 <CardTitle>Estrategias para {civ.name}</CardTitle>
                 <CardDescription>
-                  Ordenadas según el tipo de civilización, sus bonus y su árbol. Tocá una para elegirla y ver la build.
+                  Ordenadas por tier según el tipo de civilización, sus bonus y su árbol. Tocá una para elegirla y ver la build
+                  paso a paso.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-col gap-2">
-                {strategies.map((strategy, index) => (
-                  <StrategyRow
-                    key={strategy.build.id}
-                    strategy={strategy}
-                    civ={civ}
-                    rank={index + 1}
-                    selected={chosen?.build.id === strategy.build.id}
-                    onChoose={() => chooseBuild(strategy.build.id)}
-                  />
-                ))}
+              <CardContent>
+                <TierList
+                  strategies={strategies}
+                  civ={civ}
+                  chosenId={chosen?.build.id ?? null}
+                  openId={openId}
+                  onToggle={toggle}
+                />
               </CardContent>
             </Card>
-
-            {chosen ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Build: {chosen.name}</CardTitle>
-                  <CardDescription>
-                    Tiempos ideales con producción continua de aldeanos. Referencia: {chosen.build.reference}
-                  </CardDescription>
-                  <CardAction className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void openExternal(youtubeSearchUrl(chosen.build.youtube))}>
-                      <ExternalLink data-icon="inline-start" />
-                      Videos
-                    </Button>
-                    <Button size="sm" onClick={() => void openOverlay()}>
-                      <MonitorUp data-icon="inline-start" />
-                      {isDesktop ? 'Abrir overlay' : 'Vista previa'}
-                    </Button>
-                  </CardAction>
-                </CardHeader>
-                <CardContent>
-                  <BuildTimeline steps={steps} civ={civ} />
-                </CardContent>
-              </Card>
-            ) : null}
           </>
         ) : (
           <Card>

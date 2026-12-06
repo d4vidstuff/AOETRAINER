@@ -6,6 +6,7 @@ import { useApp } from '@/app/appState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { GameSection, ToggleRow } from '@/components/coach/OverlaySettingsForm'
+import { ReadingSettings } from '@/components/coach/ReadingTest'
 import { SoundPicker } from '@/components/coach/SoundPicker'
 import { VoicePicker } from '@/components/coach/VoicePicker'
 import { gameData } from '@/coach/gameData'
@@ -197,6 +198,16 @@ export function SettingsPage() {
       </Card>
 
       </div>
+
+      <section id="lectura" className="flex scroll-mt-4 flex-col gap-3">
+        <div>
+          <h2 className="font-heading text-lg font-semibold tracking-wide text-primary">Lectura de la partida</h2>
+          <p className="text-sm text-muted-foreground">
+            Cómo lee el overlay el reloj y la barra del juego, el diagnóstico si no la ve y los números que le faltan aprender.
+          </p>
+        </div>
+        <ReadingSettings />
+      </section>
 
       <Card>
         <CardHeader>

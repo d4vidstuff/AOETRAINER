@@ -6,7 +6,6 @@ export type PageId =
   | 'home'
   | 'strategies'
   | 'overlay'
-  | 'reading'
   | 'coach-ai'
   | 'analyze'
   | 'players'
@@ -44,13 +43,6 @@ export const PAGES: PageInfo[] = [
     group: 'coach',
   },
   {
-    id: 'reading',
-    title: 'Lectura de la partida',
-    description: 'Cómo lee el overlay el reloj y la barra del juego, y los números que le faltan aprender.',
-    icon: 'game/techs/8.png',
-    group: 'coach',
-  },
-  {
     id: 'coach-ai',
     title: 'Coach IA',
     description: 'Preguntale al coach (Qwen 3 4B en tu PC) sobre AoE2, tus partidas y las de los PRO.',
@@ -81,7 +73,7 @@ export const PAGES: PageInfo[] = [
   {
     id: 'settings',
     title: 'Configuración',
-    description: 'Velocidad, voz, atajos, actualizaciones y datos de la app.',
+    description: 'Velocidad, voz, lectura de la partida, tu cuenta, actualizaciones y datos de la app.',
     icon: 'game/buildings/103.png',
     group: 'app',
   },
@@ -103,6 +95,8 @@ const STORAGE_KEY = 'aoetrainer.page'
 function readPage(): PageId {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY)
+    // La lectura de la partida ahora está dentro de Configuración.
+    if (saved === 'reading') return 'settings'
     if (saved && PAGES.some((page) => page.id === saved)) return saved as PageId
   } catch {
     // Sin almacenamiento: se empieza en Inicio.

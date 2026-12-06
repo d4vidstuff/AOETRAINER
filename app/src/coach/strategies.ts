@@ -13,6 +13,21 @@ const AFFINITY: Record<string, Partial<Record<CivTag, number>>> = {
   fc_unique: { elephant: 3, camel: 2, gunpowder: 2, monk: 1, siege: 1, defensive: 1 },
   fc_cav_archers: { cavalry_archer: 3, cavalry: 1 },
   eagles: { infantry: 3, archer: 1, monk: 1, counter: 1 },
+  scouts_archers: { cavalry: 2, archer: 2 },
+  skirm_spear: { counter: 3, defensive: 1 },
+  trush: { defensive: 3, archer: 1 },
+  fc_monks: { monk: 3, defensive: 1 },
+  fc_camels: { camel: 3, counter: 1 },
+  fc_elephants: { elephant: 3 },
+  fast_imperial: { gunpowder: 3, siege: 1, defensive: 1 },
+}
+
+// Qué tan viable es la build en general, aparte de la civilización: las de nicho o reactivas
+// (Imperial rápido, atalayas, Feudal defensivo) restan para no quedar arriba de las de siempre.
+const BASE: Record<string, number> = {
+  skirm_spear: -1,
+  trush: -1,
+  fast_imperial: -2,
 }
 
 // Palabras de los bonus oficiales (en inglés) que respaldan cada build, y las que no cuentan.
@@ -26,6 +41,25 @@ const BONUS_KEYWORDS: Record<string, { match: RegExp; exclude?: RegExp }> = {
   fc_unique: { match: /castles?\b|unique unit/i },
   fc_cav_archers: { match: /cavalry archers?|mounted archers?/i },
   eagles: { match: /eagle|champi|infantry|barracks/i },
+  scouts_archers: { match: /scout cavalry|light cavalry|foot archers?|archery ranges?/i, exclude: /cavalry archer|mounted archer/i },
+  skirm_spear: { match: /skirmishers?|spearm[ae]n|pikem[ae]n|halberdiers?/i },
+  trush: { match: /towers?|stone/i },
+  fc_monks: { match: /monks?|monaster|relics?/i },
+  fc_camels: { match: /camels?/i, exclude: /camel archer/i },
+  fc_elephants: { match: /elephants?/i, exclude: /elephant archer/i },
+  fast_imperial: { match: /gunpowder|hand cannoneer|bombard|imperial age|trebuchet|universit/i },
+}
+
+export type Tier = 'S' | 'A' | 'B' | 'C' | 'D'
+
+export const TIERS: Tier[] = ['S', 'A', 'B', 'C', 'D']
+
+export const TIER_LABELS: Record<Tier, string> = {
+  S: 'La mejor para esta civilización',
+  A: 'Muy buena',
+  B: 'Buena',
+  C: 'Se puede, pero hay mejores',
+  D: 'No le saca provecho a la civilización',
 }
 
 export interface Strategy {
@@ -33,7 +67,21 @@ export interface Strategy {
   name: string
   summary: string
   score: number
+  tier: Tier
   reasons: string[]
+}
+
+/**
+ * Tier según la distancia a la mejor estrategia de la civilización: la mejor (o las empatadas)
+ * son S. Con puntaje negativo (no encaja o le falta la última mejora) es D.
+ */
+export function tierFor(score: number, best: number): Tier {
+  if (score < 0) return 'D'
+  const gap = best - score
+  if (gap <= 0) return 'S'
+  if (gap === 1) return 'A'
+  if (gap <= 3) return 'B'
+  return 'C'
 }
 
 export function personalize(text: string, civ: Civ): string {
@@ -62,7 +110,7 @@ export function strategiesFor(civ: Civ): Strategy[] {
   for (const build of BUILDS) {
     if (!isAvailable(build, civ)) continue
     const reasons: string[] = []
-    let score = 0
+    let score = BASE[build.id] ?? 0
     const affinity = AFFINITY[build.id] ?? {}
     for (const tag of civ.tags) {
       score += affinity[tag] ?? 0
@@ -98,11 +146,14 @@ export function strategiesFor(civ: Civ): Strategy[] {
       name: personalize(build.name, civ),
       summary: personalize(build.summary, civ),
       score,
+      tier: 'C',
       reasons,
     })
   }
   // Más afinidad primero; a igualdad, el orden del catálogo.
-  return strategies.sort((a, b) => b.score - a.score)
+  strategies.sort((a, b) => b.score - a.score)
+  const best = strategies[0]?.score ?? 0
+  return strategies.map((strategy) => ({ ...strategy, tier: tierFor(strategy.score, best) }))
 }
 
 export function iconForLine(civ: Civ, key: LineKey): string | null {

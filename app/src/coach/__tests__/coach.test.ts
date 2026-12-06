@@ -4,7 +4,7 @@ import { BUILDS, buildById } from '../builds'
 import { attackAdvice } from '../counters'
 import { civByKey, civs, gameData } from '../gameData'
 import { resolveLine } from '../lines'
-import { isAvailable, personalize, strategiesFor } from '../strategies'
+import { isAvailable, personalize, strategiesFor, tierFor, TIERS } from '../strategies'
 import {
   delta,
   formatClock,
@@ -138,6 +138,40 @@ describe('estrategias por civilización', () => {
     expect(ids).not.toContain('scouts')
     expect(ids).not.toContain('fc_knights')
     expect(ids).toContain('eagles')
+  })
+
+  it('reparte las estrategias en tiers: la mejor es S y las que no encajan, D', () => {
+    expect(tierFor(5, 5)).toBe('S')
+    expect(tierFor(4, 5)).toBe('A')
+    expect(tierFor(2, 5)).toBe('B')
+    expect(tierFor(0, 5)).toBe('C')
+    expect(tierFor(-1, 5)).toBe('D')
+    for (const civ of civs) {
+      const list = strategiesFor(civ)
+      expect(list[0].tier, civ.key).toBe('S')
+      for (let i = 1; i < list.length; i++) {
+        expect(TIERS.indexOf(list[i].tier)).toBeGreaterThanOrEqual(TIERS.indexOf(list[i - 1].tier))
+      }
+    }
+  })
+
+  it('las builds nuevas aparecen solo si la civilización tiene las unidades', () => {
+    const ids = (key: string) => strategiesFor(civByKey(key)!).map((s) => s.build.id)
+    expect(ids('saracens')).toContain('fc_camels')
+    expect(ids('franks')).not.toContain('fc_camels')
+    expect(ids('khmer')).toContain('fc_elephants')
+    expect(ids('franks')).not.toContain('fc_elephants')
+    expect(ids('aztecs')).toContain('fc_monks')
+    expect(ids('britons')).toContain('trush')
+    expect(ids('turks')).toContain('fast_imperial')
+    expect(ids('magyars')).toContain('scouts_archers')
+  })
+
+  it('Imperial rápido llega a Imperial después de Castillos', () => {
+    const steps = timeline(buildById('fast_imperial')!, 3)
+    const castle = steps.find((s) => s.tc === 'castle_age')!
+    const imperial = steps.find((s) => s.tc === 'imperial_age')!
+    expect(imperial.idealSeconds).toBeGreaterThan(castle.idealSeconds)
   })
 
   it('personaliza los nombres de unidades', () => {

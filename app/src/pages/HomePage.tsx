@@ -157,7 +157,10 @@ function ReadingStatus() {
       <CardHeader>
         <CardTitle>Lectura de la partida</CardTitle>
         <CardAction>
-          <Button size="sm" variant="ghost" onClick={() => go('reading')}>
+          <Button size="sm" variant="ghost" onClick={() => {
+              go('settings')
+              window.setTimeout(() => document.getElementById('lectura')?.scrollIntoView({ behavior: 'smooth' }), 50)
+            }}>
             Ver
             <ArrowRight data-icon="inline-end" />
           </Button>

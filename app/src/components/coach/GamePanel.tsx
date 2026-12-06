@@ -70,7 +70,7 @@ export function GamePanel({
       </div>
       {missing ? (
         <p className="text-[11px] text-foreground/50">
-          Algunos números todavía no los conoce (—). Enseñáselos en la app: Coach en vivo → Lectura de la partida.
+          Algunos números todavía no los conoce (—). Enseñáselos en la app: Configuración → Lectura de la partida.
         </p>
       ) : null}
     </div>
