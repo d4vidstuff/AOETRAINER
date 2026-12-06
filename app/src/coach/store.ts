@@ -40,10 +40,15 @@ export interface OverlaySettings {
   voice: boolean
   // Daniela (español) o Ryan (inglés) grabadas, o la voz de Windows.
   voiceName: VoiceName
+  // Sonidos suaves para aldeano ocioso y centro urbano sin producir (0 a 1 de volumen).
+  sounds: boolean
+  soundVolume: number
   // Coach con IA en el overlay: pestaña abierta y consejos en vivo.
   overlayTab: 'game' | 'coach'
   // Vertical (columna) u horizontal (barra), y orden de los paneles (se arrastran).
-  layout: 'vertical' | 'horizontal'
+  layout: 'vertical' | 'horizontal' | 'free'
+  // Modo libre: dónde quedó cada bloque (encabezado y paneles), en píxeles de pantalla.
+  freePositions: Record<string, { x: number; y: number }>
   panelOrder: PanelKey[]
   // El overlay no sale en las capturas, así no tapa la barra que lee el núcleo.
   hideFromCapture: boolean
@@ -75,8 +80,11 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   autoAdvance: true,
   voice: true,
   voiceName: 'daniela',
+  sounds: true,
+  soundVolume: 0.7,
   overlayTab: 'game',
   layout: 'vertical',
+  freePositions: {},
   panelOrder: ['clock', 'game', 'build', 'coach', 'checklist', 'attack'],
   hideFromCapture: true,
   liveTips: true,

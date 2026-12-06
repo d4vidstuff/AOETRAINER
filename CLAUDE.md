@@ -22,6 +22,10 @@
 - Las voces de los avisos (`app/public/voices/`) se graban con `python app/scripts/generate_voice_clips.py <carpeta con los modelos de Piper>` desde `app/src/data/voice-phrases.json`. Si se agrega o cambia un aviso hablado, agregar la frase ahí (español e inglés) y volver a grabar.
 - Las plantillas de dígitos del HUD (`core/src/aoetrainer_core/hud_glyphs.py`) se generan con `python core/scripts/build_hud_glyphs.py core/tests/fixtures/hud` a partir de recortes etiquetados en `labels.json` y de los dígitos que la app aprendió en partidas (`learned-glyphs.json`, copiado de `%LOCALAPPDATA%/AOETRAINER/hud/`). Las capturas de la barra con letra serif llevan `"_profile": "serif"` en `labels.json`, y los dígitos serif que faltan se dibujan con Liberation Serif Bold (`SERIF_FONT` si no está en `/usr/share/fonts/truetype/liberation/`). No editarlas a mano.
 
+## Marca
+
+- El logo está en `app/branding/` (`logo.svg`, el emblema; `icon.svg`, el ícono de la app). Los íconos de Tauri (`app/src-tauri/icons/`) y `app/public/icon.png` se generan desde `icon-1024.png` (exportado de `icon.svg`) con `cd app && npx tauri icon branding/icon-1024.png -o src-tauri/icons` (borrar las carpetas `android` e `ios` que crea). En la app se usa el componente `BrandMark`.
+
 ## Idioma
 
 - Textos de la interfaz, documentación y mensajes de commit en español.

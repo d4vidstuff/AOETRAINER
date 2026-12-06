@@ -7,6 +7,7 @@ import {
   Ghost,
   GripVertical,
   Lightbulb,
+  Move,
   Pause,
   Play,
   RotateCcw,
@@ -35,8 +36,20 @@ import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
 import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
 import { useLiveCoach } from '@/coach/liveCoach'
 import { AgeTracker, stepFromEvidence, VillagerEstimate } from '@/coach/progressTracker'
+import { FREE_BLOCK_WIDTH, useFreeLayout } from '@/coach/freeLayout'
 import { normalizeOrder, useReorder } from '@/coach/reorder'
-import { fitOverlayWindow, hideOverlay, isDesktop, onClickThroughChange, onHotkey, setCaptureHidden, setClickThrough } from '@/coach/native'
+import {
+  coverMonitor,
+  fitOverlayWindow,
+  followPointer,
+  hideOverlay,
+  isDesktop,
+  onClickThroughChange,
+  onHotkey,
+  placeAtRight,
+  setCaptureHidden,
+  setClickThrough,
+} from '@/coach/native'
 import { DEFAULT_PROGRESS, PANEL_LABELS, useOverlaySettings, useProgress, useSelection, type PanelKey } from '@/coach/store'
 import { personalize, strategiesFor } from '@/coach/strategies'
 import {
@@ -52,7 +65,9 @@ import {
   tcEventSeconds,
   timeline,
 } from '@/coach/timing'
+import { playSound, soundFor, soundLength } from '@/coach/sounds'
 import { say } from '@/coach/voice'
+import { BrandMark } from '@/components/BrandMark'
 import { cn } from '@/lib/utils'
 
 import { ResourceSplit } from './BuildParts'
@@ -109,7 +124,7 @@ function Panel({
     </>
   )
   return (
-    <section className="rounded-lg border border-primary/25 px-2.5 py-2" style={{ background }}>
+    <section className="overlay-panel rounded-lg border border-primary/25 px-2.5 py-2" style={{ background }}>
       <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-primary uppercase">
         {grip ? (
           <span
@@ -261,7 +276,15 @@ export function Overlay() {
       prev.length === shown.length && prev.every((a, i) => a.key === shown[i].key && a.text === shown[i].text) ? prev : shown,
     )
     const due = scheduler.current.update(active, nowMs)
-    if (config.voice) due.forEach((alert) => say(config.voiceName, alert.clip, alert.speech))
+    for (const alert of due) {
+      // Primero el sonido (si el aviso tiene) y después la voz, para que no se pisen.
+      const sound = config.sounds ? soundFor(alert.key) : null
+      if (sound) playSound(sound, config.soundVolume)
+      if (config.voice) {
+        const delay = sound ? soundLength(sound) * 1000 + 150 : 0
+        window.setTimeout(() => say(config.voiceName, alert.clip, alert.speech), delay)
+      }
+    }
   }, [hud, setProgress, setSettings])
 
   const toggleClock = useCallback(() => {
@@ -309,9 +332,10 @@ export function Overlay() {
 
   // La ventana se ajusta al contenido (incluido el zoom).
   const rootRef = useRef<HTMLDivElement>(null)
+  const free = settings.layout === 'free'
   useLayoutEffect(() => {
     const element = rootRef.current
-    if (!element) return
+    if (!element || free) return
     // Crece enseguida, pero se achica recién si el contenido queda más chico un rato: así un
     // aviso que aparece y se va no hace saltar la ventana.
     let height = 0
@@ -334,7 +358,26 @@ export function Overlay() {
       observer.disconnect()
       window.clearTimeout(shrink)
     }
-  }, [])
+  }, [free])
+
+  // Modo libre: la ventana cubre el monitor y los clics pasan al juego salvo sobre un bloque.
+  const ghostRef = useRef(ghost)
+  useEffect(() => {
+    ghostRef.current = ghost
+  }, [ghost])
+  useEffect(() => {
+    if (!free) return
+    void coverMonitor()
+    const stop = followPointer(
+      () => [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-free]') ?? [])].map((el) => el.getBoundingClientRect()),
+      () => ghostRef.current,
+    )
+    return () => {
+      stop()
+      void setClickThrough(ghostRef.current)
+      void placeAtRight(340)
+    }
+  }, [free])
 
   const background = `rgba(38, 27, 18, ${settings.opacity})`
   const horizontal = settings.layout === 'horizontal'
@@ -343,8 +386,19 @@ export function Overlay() {
   const panelsRef = useRef<HTMLDivElement>(null)
   const reorder = useReorder(savedOrder, commitOrder, horizontal ? 'x' : 'y', panelsRef)
   const { order, dragging } = reorder
+  const commitFree = useCallback(
+    (freePositions: Record<string, { x: number; y: number }>) => setSettings((prev) => ({ ...prev, freePositions })),
+    [setSettings],
+  )
+  const freeKeys = [
+    'header',
+    ...(showSwitcher || !civ || !build ? ['switcher'] : []),
+    ...(showSettings ? ['settings'] : []),
+    ...(settings.overlayTab === 'coach' ? ['coach-ai'] : order.filter((key) => settings.panels[key])),
+  ]
+  const freeLayout = useFreeLayout(free, freeKeys, settings.freePositions, commitFree, rootRef)
   const collapse = (key: PanelKey) => ({
-    grip: reorder.start(key),
+    grip: free ? freeLayout.start(key) : reorder.start(key),
     collapsed: Boolean(settings.collapsed[key]),
     onToggle: () =>
       setSettings((prev) => ({ ...prev, collapsed: { ...prev.collapsed, [key]: !prev.collapsed[key] } })),
@@ -618,25 +672,79 @@ export function Overlay() {
     ),
   }
 
-  return (
-    <div
-      ref={rootRef}
-      className={cn('p-1 text-foreground select-none', horizontal ? 'w-max' : 'w-[340px]')}
-      style={{ zoom: settings.scale } as CSSProperties}
-    >
-      <div className={horizontal ? 'flex items-start gap-1.5' : 'flex flex-col gap-1.5'}>
-        <div className={horizontal ? 'flex w-[300px] shrink-0 flex-col gap-1.5' : 'contents'}>
+  const showSwitcherPanel = showSwitcher || !civ || !build
+  const switcherPanel = (
+    <Panel title="Civilización y estrategia" background={background} grip={free ? freeLayout.start('switcher') : undefined}>
+            <div className="flex flex-col gap-2">
+              <NativeSelect
+                value={selection.civ ?? ''}
+                onChange={(key) => {
+                  const nextCiv = civByKey(key)
+                  const options = nextCiv ? strategiesFor(nextCiv) : []
+                  setSelection({ ...selection, civ: key, build: options[0]?.build.id ?? null })
+                  setProgress((prev) => ({ ...prev, step: 0 }))
+                }}
+                options={[{ value: '', label: 'Tu civilización…' }, ...CIV_OPTIONS]}
+                ariaLabel="Tu civilización"
+              />
+              {civ ? (
+                <NativeSelect
+                  value={selection.build ?? ''}
+                  onChange={(id) => {
+                    setSelection({ ...selection, build: id || null })
+                    setProgress((prev) => ({ ...prev, step: 0 }))
+                  }}
+                  options={[{ value: '', label: 'Estrategia…' }, ...strategies.map((s) => ({ value: s.build.id, label: s.name }))]}
+                  ariaLabel="Estrategia"
+                />
+              ) : null}
+            </div>
+          </Panel>
+  )
+  const settingsPanel = (
+    <Panel title="Configuración" background={background} grip={free ? freeLayout.start('settings') : undefined}>
+            <OverlaySettingsForm settings={settings} onChange={setSettings} compact native />
+          </Panel>
+  )
+  const coachPanel = (
+    <Panel title="Coach IA en vivo" background={background} grip={free ? freeLayout.start('coach-ai') : undefined}>
+            <OverlayCoach
+              settings={settings}
+              onChange={setSettings}
+              ready={live.ready}
+              entries={live.entries}
+              busy={live.busy}
+              reading={reading}
+              onAsk={(question) => void live.ask(question)}
+              onStop={live.stop}
+              onClear={live.clear}
+            />
+          </Panel>
+  )
+  const headerContent = (
+    <>
         <header
-          data-tauri-drag-region
-          className="flex cursor-move items-center gap-2 rounded-lg border border-primary/40 px-2 py-1.5"
+          data-tauri-drag-region={free ? undefined : true}
+          onPointerDown={
+            free
+              ? (event) => {
+                  if (!(event.target as HTMLElement).closest('button')) freeLayout.start('header')(event)
+                }
+              : undefined
+          }
+          className="overlay-panel flex cursor-move items-center gap-2 rounded-lg border border-primary/40 px-2 py-1.5"
           style={{ background }}
         >
-          {civ ? <CivIcon civ={civ} className="pointer-events-none size-6" /> : null}
-          <div data-tauri-drag-region className="min-w-0 flex-1">
-            <div data-tauri-drag-region className="truncate text-xs font-semibold">
+          {civ ? (
+            <CivIcon civ={civ} className="pointer-events-none size-6" />
+          ) : (
+            <BrandMark className="pointer-events-none size-5 text-primary" />
+          )}
+          <div data-tauri-drag-region={free ? undefined : true} className="min-w-0 flex-1">
+            <div data-tauri-drag-region={free ? undefined : true} className="truncate text-xs font-semibold">
               {civ ? civ.name : 'AoE2 Trainer'}
             </div>
-            <div data-tauri-drag-region className="truncate text-[11px] text-foreground/60">
+            <div data-tauri-drag-region={free ? undefined : true} className="truncate text-[11px] text-foreground/60">
               {build && civ ? personalize(build.name, civ) : 'Elegí civilización y estrategia'}
             </div>
           </div>
@@ -644,10 +752,21 @@ export function Overlay() {
             <Shuffle className="size-4" />
           </IconButton>
           <IconButton
-            label={horizontal ? 'Ponerlo en columna' : 'Ponerlo en barra horizontal'}
-            onClick={() => setSettings((prev) => ({ ...prev, layout: horizontal ? 'vertical' : 'horizontal' }))}
+            label={
+              free
+                ? 'Volver a ponerlo en columna'
+                : horizontal
+                  ? 'Paneles libres por la pantalla'
+                  : 'Ponerlo en barra horizontal'
+            }
+            onClick={() =>
+              setSettings((prev) => ({
+                ...prev,
+                layout: prev.layout === 'vertical' ? 'horizontal' : prev.layout === 'horizontal' ? 'free' : 'vertical',
+              }))
+            }
           >
-            {horizontal ? <Rows3 className="size-4" /> : <Columns3 className="size-4" />}
+            {free ? <Rows3 className="size-4" /> : horizontal ? <Move className="size-4" /> : <Columns3 className="size-4" />}
           </IconButton>
           <IconButton label="Configuración" onClick={() => setShowSettings((v) => !v)} active={showSettings}>
             <Settings2 className="size-4" />
@@ -727,6 +846,50 @@ export function Overlay() {
           </div>
         ) : null}
 
+    </>
+  )
+
+  if (free) {
+    // Cada bloque va donde se lo soltó; la ventana cubre el monitor (ver coverMonitor).
+    const block = (key: string, content: ReactNode) => {
+      const point = freeLayout.position(key)
+      return (
+        <div
+          key={key}
+          data-free={key}
+          className={cn('absolute flex flex-col gap-1.5', freeLayout.dragging === key && 'drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]')}
+          style={{
+            left: point?.x ?? 0,
+            top: point?.y ?? 0,
+            width: FREE_BLOCK_WIDTH,
+            zoom: settings.scale,
+            visibility: point ? 'visible' : 'hidden',
+          } as CSSProperties}
+        >
+          {content}
+        </div>
+      )
+    }
+    return (
+      <div ref={rootRef} className="relative h-screen w-screen overflow-hidden text-foreground select-none">
+        {block('header', headerContent)}
+        {showSwitcherPanel ? block('switcher', switcherPanel) : null}
+        {showSettings ? block('settings', settingsPanel) : null}
+        {tab === 'coach' ? block('coach-ai', coachPanel) : null}
+        {tab === 'game' ? order.map((key) => (panelNodes[key] ? block(key, panelNodes[key]) : null)) : null}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className={cn('p-1 text-foreground select-none', horizontal ? 'w-max' : 'w-[340px]')}
+      style={{ zoom: settings.scale } as CSSProperties}
+    >
+      <div className={horizontal ? 'flex items-start gap-1.5' : 'flex flex-col gap-1.5'}>
+        <div className={horizontal ? 'flex w-[300px] shrink-0 flex-col gap-1.5' : 'contents'}>
+        {headerContent}
         </div>
 
         <div
@@ -742,56 +905,9 @@ export function Overlay() {
               : { maxHeight: maxPanelsHeight }) as CSSProperties
           }
         >
-        {showSwitcher || !civ || !build ? (
-          <Panel title="Civilización y estrategia" background={background}>
-            <div className="flex flex-col gap-2">
-              <NativeSelect
-                value={selection.civ ?? ''}
-                onChange={(key) => {
-                  const nextCiv = civByKey(key)
-                  const options = nextCiv ? strategiesFor(nextCiv) : []
-                  setSelection({ ...selection, civ: key, build: options[0]?.build.id ?? null })
-                  setProgress((prev) => ({ ...prev, step: 0 }))
-                }}
-                options={[{ value: '', label: 'Tu civilización…' }, ...CIV_OPTIONS]}
-                ariaLabel="Tu civilización"
-              />
-              {civ ? (
-                <NativeSelect
-                  value={selection.build ?? ''}
-                  onChange={(id) => {
-                    setSelection({ ...selection, build: id || null })
-                    setProgress((prev) => ({ ...prev, step: 0 }))
-                  }}
-                  options={[{ value: '', label: 'Estrategia…' }, ...strategies.map((s) => ({ value: s.build.id, label: s.name }))]}
-                  ariaLabel="Estrategia"
-                />
-              ) : null}
-            </div>
-          </Panel>
-        ) : null}
-
-        {showSettings ? (
-          <Panel title="Configuración" background={background}>
-            <OverlaySettingsForm settings={settings} onChange={setSettings} compact native />
-          </Panel>
-        ) : null}
-
-        {tab === 'coach' ? (
-          <Panel title="Coach IA en vivo" background={background}>
-            <OverlayCoach
-              settings={settings}
-              onChange={setSettings}
-              ready={live.ready}
-              entries={live.entries}
-              busy={live.busy}
-              reading={reading}
-              onAsk={(question) => void live.ask(question)}
-              onStop={live.stop}
-              onClear={live.clear}
-            />
-          </Panel>
-        ) : null}
+        {showSwitcherPanel ? switcherPanel : null}
+        {showSettings ? settingsPanel : null}
+        {tab === 'coach' ? coachPanel : null}
         {tab === 'game'
           ? order.map((key) =>
               panelNodes[key] ? (

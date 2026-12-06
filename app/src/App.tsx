@@ -63,11 +63,17 @@ function Shell() {
     <SidebarProvider className="h-svh overflow-hidden bg-transparent">
       <AppSidebar />
       <SidebarInset className="min-w-0 overflow-hidden bg-transparent">
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-background/80 px-6 py-3 backdrop-blur">
+        <header className="relative flex shrink-0 items-center justify-between gap-4 bg-background/80 px-6 py-3 backdrop-blur">
+          <div className="gold-rule absolute inset-x-0 bottom-0" />
           <div className="flex min-w-0 items-center gap-3">
-            <img src={iconUrl(info.icon)} alt="" className="size-9 shrink-0 rounded ring-1 ring-primary/40" draggable={false} />
+            <img
+              src={iconUrl(info.icon)}
+              alt=""
+              className="size-10 shrink-0 rounded-lg ring-1 ring-primary/50 shadow-[0_4px_12px_-4px_rgb(0_0_0/0.8)]"
+              draggable={false}
+            />
             <div className="min-w-0">
-              <h1 className="truncate font-heading text-lg font-semibold tracking-wide">{info.title}</h1>
+              <h1 className="truncate font-heading text-lg font-semibold tracking-wide text-primary">{info.title}</h1>
               <p className="truncate text-sm text-muted-foreground">{info.description}</p>
             </div>
           </div>

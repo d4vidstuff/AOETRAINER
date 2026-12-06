@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- AoE2 Trainer: escudo con un galón de rango (una A sin travesaño), subir de nivel. -->
+  <path fill-rule="evenodd" d="M128 14 L226 42 V118 C226 176 186 218 128 242 C70 218 30 176 30 118 V42 Z
+    M128 64 L196 172 H160 L128 120 L96 172 H60 Z" fill="#e0b45a"/>
+</svg>

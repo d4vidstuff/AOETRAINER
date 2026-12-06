@@ -106,6 +106,14 @@ export function ReadingSection(props: SectionProps & { detailed?: boolean }) {
         disabled={!settings.readGame}
         onChange={(checked) => set('voice', checked)}
       />
+      <ToggleRow
+        id="sounds"
+        label="Sonidos de aviso"
+        description={detailed ? 'Un sonido suave para aldeano ocioso y otro para centro urbano sin producir.' : undefined}
+        checked={settings.sounds}
+        disabled={!settings.readGame}
+        onChange={(checked) => set('sounds', checked)}
+      />
       {props.native && settings.voice ? (
         <NativeSelect
           value={settings.voiceName}

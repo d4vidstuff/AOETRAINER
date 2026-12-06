@@ -13,6 +13,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
+import { BrandMark } from '@/components/BrandMark'
 import { cn } from '@/lib/utils'
 
 const CORE_LABEL = { starting: 'Iniciando núcleo…', ready: 'Núcleo listo', offline: 'Núcleo sin conexión' }
@@ -23,13 +24,12 @@ export function AppSidebar() {
     <Sidebar collapsible="none" className="h-svh border-r bg-gradient-to-b from-sidebar to-[oklch(0.12_0.016_48)]">
       <SidebarHeader className="px-3 pt-4 pb-2">
         <div className="flex items-center gap-2.5">
-          <img src="/icon.png" alt="" className="size-9 rounded-md" draggable={false} />
+          <span className="flex size-10 items-center justify-center rounded-xl border border-primary/50 bg-gradient-to-b from-[#3a2716] to-[#22170d] shadow-[inset_0_1px_0_rgb(255_220_150/0.15)]">
+            <BrandMark className="size-6 text-primary" />
+          </span>
           <div className="min-w-0">
             <div className="font-heading text-base leading-tight font-semibold tracking-wide text-primary">AoE2 Trainer</div>
-            <div className="text-[11px] text-muted-foreground">
-              by <span className="font-medium text-sidebar-foreground">nachito</span>
-              {version ? ` · v${version}` : ''}
-            </div>
+            <div className="text-[11px] text-muted-foreground">{version ? `Versión ${version}` : 'Coach de Age of Empires II'}</div>
           </div>
         </div>
       </SidebarHeader>

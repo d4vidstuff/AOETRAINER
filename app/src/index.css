@@ -156,3 +156,36 @@ html.overlay-window #root {
   scrollbar-width: thin;
   scrollbar-color: rgb(253 230 138 / 0.25) transparent;
 }
+
+/* --- Terminaciones --- */
+
+/* Tarjetas: un brillo cálido arriba, borde superior iluminado y sombra profunda. */
+html:not(.overlay-window) [data-slot="card"] {
+    background-image: linear-gradient(180deg, rgb(255 226 170 / 0.045), transparent 140px);
+    box-shadow:
+        inset 0 1px 0 rgb(255 226 170 / 0.07),
+        0 1px 2px rgb(0 0 0 / 0.35),
+        0 12px 28px -16px rgb(0 0 0 / 0.6);
+}
+
+/* Botón principal: dorado con relieve suave. */
+[data-slot="button"][data-variant="default"] {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 60%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.25),
+        0 1px 2px rgb(0 0 0 / 0.45);
+}
+
+/* Separador dorado que se desvanece a los costados. */
+.gold-rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, oklch(0.81 0.125 84 / 55%), transparent);
+}
+
+/* Paneles del overlay: brillo arriba y sombra para despegarlos del juego. */
+.overlay-panel {
+    background-image: linear-gradient(180deg, rgb(255 226 170 / 0.06), transparent 80px);
+    box-shadow:
+        inset 0 1px 0 rgb(255 226 170 / 0.08),
+        0 6px 18px rgb(0 0 0 / 0.45);
+}

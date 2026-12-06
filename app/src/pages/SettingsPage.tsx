@@ -6,6 +6,7 @@ import { useApp } from '@/app/appState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { GameSection, ToggleRow } from '@/components/coach/OverlaySettingsForm'
+import { SoundPicker } from '@/components/coach/SoundPicker'
 import { VoicePicker } from '@/components/coach/VoicePicker'
 import { gameData } from '@/coach/gameData'
 import { openExternal } from '@/coach/native'
@@ -77,7 +78,7 @@ export function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Voz</CardTitle>
+          <CardTitle>Voz y sonidos</CardTitle>
           <CardDescription>
             Daniela y Ryan vienen grabadas con la app. La voz de Windows usa la que tengas instalada en español.
           </CardDescription>
@@ -90,6 +91,9 @@ export function SettingsPage() {
             onChange={(voice) => setSettings({ ...settings, voice })}
           />
           <VoicePicker settings={settings} onChange={setSettings} />
+          <div className="border-t pt-3">
+            <SoundPicker settings={settings} onChange={setSettings} />
+          </div>
         </CardContent>
       </Card>
 
@@ -200,7 +204,7 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
           <p>
-            AoE2 Trainer by nachito es un asistente personal para Age of Empires II: Definitive Edition: coach en vivo con overlay y
+            AoE2 Trainer es un asistente personal para Age of Empires II: Definitive Edition: coach en vivo con overlay y
             análisis de replays.
           </p>
           <p>

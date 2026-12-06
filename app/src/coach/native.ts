@@ -94,3 +94,64 @@ export async function fitOverlayWindow(width: number, height: number): Promise<v
   const y = Math.max(monitor.position.y, Math.min(position.y, bottom - size.height))
   if (x !== position.x || y !== position.y) await win.setPosition(new PhysicalPosition(x, y))
 }
+
+/**
+ * Modo libre: la ventana del overlay cubre todo el monitor donde está (transparente) y cada
+ * panel se ubica donde se lo suelte.
+ */
+export async function coverMonitor(): Promise<void> {
+  if (!isTauri()) return
+  const { currentMonitor, getCurrentWindow, PhysicalPosition, PhysicalSize } = await import('@tauri-apps/api/window')
+  const win = getCurrentWindow()
+  const monitor = await currentMonitor()
+  if (!monitor) return
+  await win.setPosition(new PhysicalPosition(monitor.position.x, monitor.position.y))
+  // Un píxel menos de alto: una ventana justo del tamaño del monitor Windows la trata como
+  // pantalla completa (esconde la barra de tareas y puede cambiar cómo dibuja el juego).
+  await win.setSize(new PhysicalSize(monitor.size.width, monitor.size.height - 1))
+}
+
+/** Al salir del modo libre, la ventana vuelve al costado derecho del monitor. */
+export async function placeAtRight(width: number): Promise<void> {
+  if (!isTauri()) return
+  const { currentMonitor, getCurrentWindow, PhysicalPosition } = await import('@tauri-apps/api/window')
+  const win = getCurrentWindow()
+  const monitor = await currentMonitor()
+  if (!monitor) return
+  const x = monitor.position.x + monitor.size.width - Math.round((width + 24) * monitor.scaleFactor)
+  await win.setPosition(new PhysicalPosition(x, monitor.position.y + Math.round(96 * monitor.scaleFactor)))
+}
+
+/**
+ * En modo libre los clics pasan al juego salvo encima de un panel: se mira dónde está el
+ * puntero cada 80 ms y se cambia solo cuando entra o sale de un panel. Devuelve cómo pararlo.
+ */
+export function followPointer(rects: () => DOMRect[], ghost: () => boolean): () => void {
+  if (!isTauri()) return () => {}
+  let stopped = false
+  let ignoring: boolean | null = null
+  let timer: number | undefined
+  const tick = async () => {
+    try {
+      const { cursorPosition, getCurrentWindow } = await import('@tauri-apps/api/window')
+      const win = getCurrentWindow()
+      const [cursor, origin, scale] = await Promise.all([cursorPosition(), win.outerPosition(), win.scaleFactor()])
+      const x = (cursor.x - origin.x) / scale
+      const y = (cursor.y - origin.y) / scale
+      const over = rects().some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+      const ignore = ghost() || !over
+      if (ignore !== ignoring) {
+        ignoring = ignore
+        await win.setIgnoreCursorEvents(ignore)
+      }
+    } catch {
+      // Si falla una vez, se vuelve a probar en el próximo turno.
+    }
+    if (!stopped) timer = window.setTimeout(() => void tick(), 80)
+  }
+  void tick()
+  return () => {
+    stopped = true
+    window.clearTimeout(timer)
+  }
+}
