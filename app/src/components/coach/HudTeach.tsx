@@ -7,6 +7,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input'
 import {
   FONT_LABELS,
+  type HudFont,
   fetchUnknownDigits,
   forgetLearnedDigits,
   teachDigit,
@@ -159,7 +160,9 @@ export function HudTeach() {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2 text-xs">
-          {(['big', 'clock', 'small'] as const).map((font) => (
+          {(Object.keys(FONT_LABELS) as HudFont[])
+            .filter((font) => !font.startsWith('serif_') || data?.profile === 'serif')
+            .map((font) => (
             <Badge key={font} variant="outline" className="font-normal">
               {FONT_LABELS[font]}: {known[font] ? known[font].split('').join(' ') : '—'}
             </Badge>

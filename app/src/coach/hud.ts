@@ -37,6 +37,7 @@ export interface HudState {
   frame_age: number | null
   // Qué impide leer la partida (null si se lee bien) y cómo se capturó.
   problem?: HudProblem | null
+  profile?: string
   diagnostics?: HudDiagnostics | null
 }
 
@@ -439,7 +440,7 @@ export class TcIdleTracker {
 
 export interface UnknownGroup {
   id: string
-  font: 'big' | 'small' | 'clock'
+  font: HudFont
   regions: string[]
   count: number
   width: number
@@ -452,12 +453,20 @@ export interface UnknownDigits {
   groups: UnknownGroup[]
   known_digits: Record<string, string>
   learned_digits: string
+  // Forma de la barra que se está leyendo ("serif" si es la de letra Times).
+  profile?: string
 }
 
-export const FONT_LABELS: Record<UnknownGroup['font'], string> = {
+// Fuentes de la barra: la normal y la de letra serif (Times) que tienen algunos jugadores.
+export type HudFont = 'big' | 'small' | 'clock' | 'serif_big' | 'serif_small' | 'serif_clock'
+
+export const FONT_LABELS: Record<HudFont, string> = {
   big: 'Recursos y población',
   clock: 'Reloj',
   small: 'Aldeanos (números chicos)',
+  serif_big: 'Recursos y población (serif)',
+  serif_clock: 'Reloj (serif)',
+  serif_small: 'Aldeanos (serif)',
 }
 
 async function coreJson<T>(path: string, init?: RequestInit): Promise<T> {

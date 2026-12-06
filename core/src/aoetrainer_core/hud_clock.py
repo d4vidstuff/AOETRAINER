@@ -83,6 +83,8 @@ class ClockTracker:
     paused: bool = False
     pending: dict[str, list[LearningSample]] = field(default_factory=dict)
     learned: list[Template] = field(default_factory=list)
+    # Fuente de los dígitos que aprende (la del reloj de la barra que se está leyendo).
+    font: str = "clock"
 
     # --- velocidad y predicción ---
 
@@ -220,7 +222,7 @@ class ClockTracker:
             if len(samples) >= LEARN_SAMPLES and len(distinct_seconds) >= 2:
                 for sample in samples[:LEARN_SAMPLES]:
                     self.learned.append(
-                        Template(label, "clock", sample.glyph.width, sample.glyph.height, sample.glyph.grid)
+                        Template(label, self.font, sample.glyph.width, sample.glyph.height, sample.glyph.grid)
                     )
                 self.pending[label] = []
 

@@ -49,8 +49,14 @@ MAX_ASPECT_DIFF = 0.22
 @dataclass(frozen=True)
 class Region:
     name: str
-    font: str  # big | small | clock
+    font: str  # big | small | clock (y serif_big | serif_small | serif_clock)
     box: tuple[int, int, int, int]  # x0, y0, x1, y1 (x1 e y1 excluidos)
+    # white: brillo de los píxeles sin color (texto blanco). max: el canal más brillante (texto de
+    # color, como los números amarillos o celestes de la barra con letra serif).
+    mode: str = "white"
+    # Brillo a partir del cual un píxel es trazo: un número, o "auto" (según el fondo de la zona,
+    # para el número de población sobre el recuadro amarillo cuando falta casas).
+    threshold: int | str = 200
 
 
 RESOURCES = ("wood", "food", "gold", "stone")
@@ -71,6 +77,30 @@ REGIONS: tuple[Region, ...] = (
 )
 
 REGION_BY_NAME = {region.name: region for region in REGIONS}
+
+# Barra con letra serif (Times): la ven algunos jugadores con otra configuración del juego. Los
+# números chicos son de color y están un poco más arriba; el de ociosos va sobre una campana roja.
+SERIF_REGIONS: tuple[Region, ...] = (
+    Region("wood", "serif_big", (46, 19, 104, 38), "max", 160),
+    Region("food", "serif_big", (146, 19, 204, 38), "max", 160),
+    Region("gold", "serif_big", (246, 19, 304, 38), "max", 160),
+    Region("stone", "serif_big", (346, 19, 404, 38), "max", 160),
+    Region("population", "serif_big", (446, 19, 522, 40), "max", "auto"),
+    Region("wood_villagers", "serif_small", (24, 32, 52, 48), "max", 150),
+    Region("food_villagers", "serif_small", (124, 32, 152, 48), "max", 150),
+    Region("gold_villagers", "serif_small", (224, 32, 252, 48), "max", 150),
+    Region("stone_villagers", "serif_small", (324, 32, 352, 48), "max", 150),
+    Region("villagers", "serif_small", (424, 32, 452, 48), "max", 150),
+    Region("idle", "serif_small", (536, 20, 558, 40), "white", 180),
+    Region("clock", "serif_clock", (845, 6, 1000, 26)),
+)
+
+# Formas de barra que se prueban, en orden.
+PROFILES: dict[str, tuple[Region, ...]] = {"default": REGIONS, "serif": SERIF_REGIONS}
+
+
+def is_clock_font(font: str) -> bool:
+    return font in ("clock", "serif_clock")
 
 
 class Frame:
@@ -116,6 +146,41 @@ class Frame:
         self.gains = gains  # type: ignore[assignment]
         self._tables = tuple(bytes(min(255, round(v * g)) for v in range(256)) for g in gains)  # type: ignore[assignment]
         return self.gains
+
+    def region_values(self, region: "Region") -> list[list[int]]:
+        """Valores de una zona listos para separar caracteres: el trazo queda en BRIGHT o más."""
+        rows = self.whiteness(region.box) if region.mode == "white" else self.brightest(region.box)
+        threshold = region.threshold
+        if threshold == BRIGHT:
+            return rows
+        if threshold == "auto":
+            # Fondo claro (recuadro amarillo): el fondo pasa a 0 y el texto, a BRIGHT o más.
+            flat = sorted(v for row in rows for v in row)
+            base = flat[len(flat) // 2] if flat else 0
+            threshold = min(240, base + 30)
+        else:
+            base = int(threshold) - 60
+        scale = BRIGHT / max(1, int(threshold) - base)
+        return [[0 if v <= base else min(255, round((v - base) * scale)) for v in row] for row in rows]
+
+    def brightest(self, box: tuple[int, int, int, int]) -> list[list[int]]:
+        """El canal más brillante de cada píxel (texto de cualquier color), por fila."""
+        x0, y0, x1, y1 = box
+        x1 = min(x1, self.width)
+        y1 = min(y1, self.height)
+        c = self.channels
+        red, blue = (2, 0) if self.order == "BGRA" else (0, 2)
+        rows: list[list[int]] = []
+        for y in range(y0, y1):
+            start = (y * self.width + x0) * c
+            row = self.data[start : start + (x1 - x0) * c]
+            reds, greens, blues = row[red::c], row[1::c], row[blue::c]
+            if self._tables is not None:
+                reds = reds.translate(self._tables[0])
+                greens = greens.translate(self._tables[1])
+                blues = blues.translate(self._tables[2])
+            rows.append([max(r, g, b) for r, g, b in zip(reds, greens, blues)])
+        return rows
 
     def whiteness(self, box: tuple[int, int, int, int]) -> list[list[int]]:
         """Brillo de los píxeles sin color (0 si tienen color), por fila."""
@@ -281,12 +346,24 @@ def compatible_fonts(font: str) -> tuple[str, ...]:
         return ("big", "clock")
     if font == "clock":
         return ("clock", "big")
+    if font == "serif_big":
+        return ("serif_big", "serif_clock", "serif_small")
+    if font == "serif_clock":
+        return ("serif_clock", "serif_big")
+    if font == "serif_small":
+        return ("serif_small", "serif_big")
     return (font,)
+
+
+# Con letra serif hay menos muestras reales (el resto son dígitos dibujados con una Times):
+# se acepta un parecido menor pero con más distancia al segundo.
+SERIF_MIN_SCORE = 0.84
+SERIF_MIN_MARGIN = 0.04
 
 
 def classify(glyph: Glyph, font: str, templates: list[Template]) -> Match:
     # Los dos puntos del reloj y el punto decimal son trazos mínimos.
-    if font == "clock" and glyph.width <= 3 and glyph.height <= 7:
+    if is_clock_font(font) and glyph.width <= 3 and glyph.height <= 8:
         return Match(glyph, ":", ":", 1.0, 0.0)
 
     fonts = compatible_fonts(font)
@@ -309,7 +386,9 @@ def classify(glyph: Glyph, font: str, templates: list[Template]) -> Match:
         return Match(glyph, None, None, 0.0, 0.0)
     label, score = ranked[0]
     runner_up = ranked[1][1] if len(ranked) > 1 else 0.0
-    if score < MIN_SCORE or score - runner_up < MIN_MARGIN:
+    serif = font.startswith("serif_")
+    min_score, min_margin = (SERIF_MIN_SCORE, SERIF_MIN_MARGIN) if serif else (MIN_SCORE, MIN_MARGIN)
+    if score < min_score or score - runner_up < min_margin:
         return Match(glyph, None, label, score, runner_up)
     return Match(glyph, label, label, score, runner_up)
 
@@ -326,8 +405,8 @@ class FieldReading:
 
 
 def read_region(frame: Frame, region: Region, templates: list[Template]) -> FieldReading:
-    glyphs = extract_glyphs(frame.whiteness(region.box))
-    if region.font == "clock":
+    glyphs = extract_glyphs(frame.region_values(region))
+    if is_clock_font(region.font):
         glyphs = clock_glyphs(glyphs)
     matches = [classify(glyph, region.font, templates) for glyph in glyphs]
     if not matches or any(m.label is None for m in matches):
@@ -336,14 +415,23 @@ def read_region(frame: Frame, region: Region, templates: list[Template]) -> Fiel
 
 
 def clock_glyphs(glyphs: list[Glyph]) -> list[Glyph]:
-    """Solo los caracteres del reloj: termina en el primer espacio o paréntesis."""
+    """Solo los caracteres del reloj: termina en el primer espacio o paréntesis, o después de
+    los dos dígitos de los segundos."""
     kept: list[Glyph] = []
+    colons = 0
+    after = 0
     for glyph in glyphs:
         if glyph.height > 13:  # paréntesis de "(Casual - 1.5)"
             break
         if kept and glyph.x0 - kept[-1].x1 > 9:
             break
         kept.append(glyph)
+        if glyph.width <= 3 and glyph.height <= 8:
+            colons += 1
+        elif colons == 2:
+            after += 1
+            if after == 2:
+                break
     return kept
 
 
@@ -401,9 +489,9 @@ class HudReading:
         return big >= 2 or self.clock_seconds is not None
 
 
-def read_hud(frame: Frame, templates: list[Template]) -> HudReading:
-    frame.calibrate([region.box for region in REGIONS])
-    fields = {region.name: read_region(frame, region, templates) for region in REGIONS}
+def read_hud(frame: Frame, templates: list[Template], regions: tuple[Region, ...] = REGIONS) -> HudReading:
+    frame.calibrate([region.box for region in regions])
+    fields = {region.name: read_region(frame, region, templates) for region in regions}
     clock_text = fields["clock"].text
     idle_field = fields["idle"]
     idle = parse_int(idle_field.text, 999)

@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from aoetrainer_core import hud
 from aoetrainer_core.api import create_app
-from aoetrainer_core.hud import REGION_BY_NAME, Frame, classify, clock_glyphs, extract_glyphs, read_hud, templates_from_data
+from aoetrainer_core.hud import PROFILES, REGION_BY_NAME, Frame, classify, clock_glyphs, extract_glyphs, read_hud, templates_from_data
 from aoetrainer_core.hud_clock import ClockTracker, clock_digits, snap_speed
 from aoetrainer_core.hud_glyphs import GLYPHS
 from aoetrainer_core.hud_reader import HudService, png_bytes
@@ -28,10 +28,21 @@ def load(name: str) -> Frame:
     return Frame(image.width, image.height, image.tobytes(), "RGB")
 
 
+def profile_of(name: str) -> str:
+    return LABELS[name].get("_profile", "default")
+
+
+def fields_of(name: str) -> dict[str, str]:
+    return {k: v for k, v in LABELS[name].items() if not k.startswith("_")}
+
+
 def samples():
-    for name, regions in LABELS.items():
+    # Solo las capturas de la barra normal (la serif se prueba aparte).
+    for name in LABELS:
+        if profile_of(name) != "default":
+            continue
         frame = load(name)
-        for region_name, text in regions.items():
+        for region_name, text in fields_of(name).items():
             region = REGION_BY_NAME[region_name]
             glyphs = extract_glyphs(frame.whiteness(region.box))
             if region.font == "clock":
@@ -47,17 +58,17 @@ def samples():
 
 @pytest.mark.parametrize("name", sorted(LABELS))
 def test_reads_every_field_of_the_real_captures(name):
-    reading = read_hud(load(name), TEMPLATES)
-    for region_name, expected in LABELS[name].items():
+    reading = read_hud(load(name), TEMPLATES, PROFILES[profile_of(name)])
+    labels = fields_of(name)
+    for region_name, expected in labels.items():
         assert reading.fields[region_name].text == expected, region_name
     assert reading.in_game
-    labels = LABELS[name]
     current, cap = labels["population"].split("/")
     assert reading.population == (int(current), int(cap))
     assert reading.resources["wood"] == int(labels["wood"])
     assert reading.villagers == int(labels["villagers"])
-    assert reading.idle == 0
-    assert reading.has_idle is False
+    assert reading.idle == int(labels["idle"])
+    assert reading.has_idle is (int(labels["idle"]) > 0)
 
 
 def test_clock_of_the_captures():
@@ -624,3 +635,21 @@ def test_normal_captures_are_not_corrected():
     frame = load("hud-1.png")
     read_hud(frame, TEMPLATES)
     assert frame.gains is None
+
+
+def test_serif_bar_is_read_and_the_service_switches_to_it(tmp_path):
+    service = new_service(tmp_path)
+    state = service.process(load("hud-5.png"), (1920, 1080), 1.0, {"source": "window"})
+    assert state["status"] == "reading" and state["profile"] == "serif"
+    assert state["resources"]["wood"] == 150 and state["population"] == {"current": 5, "cap": 5}
+    assert state["villagers"] == 4 and state["idle"] == 1 and state["clock"]["text"] == "00:00:59"
+    # Una barra normal vuelve a la forma normal.
+    assert service.process(load("hud-4.png"), (1920, 1080), 2.0, {"source": "window"})["profile"] == "default"
+
+
+def test_each_bar_shape_only_reads_well_its_own():
+    # La barra normal leída como serif (y al revés) no se lee entera: así se elige la buena.
+    normal_as_serif = read_hud(load("hud-4.png"), TEMPLATES, PROFILES["serif"])
+    serif_as_normal = read_hud(load("hud-5.png"), TEMPLATES, PROFILES["default"])
+    assert sum(1 for f in normal_as_serif.fields.values() if f.text) < 6
+    assert not serif_as_normal.in_game

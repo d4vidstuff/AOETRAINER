@@ -87,6 +87,14 @@ class ScreenCapture:
         self._sct.close()
 
 
+# Con tantos campos leídos se da por buena la forma de barra actual sin probar las otras.
+FIELDS_FOR_SURE = 8
+
+
+def _fields_read(reading: HudReading) -> int:
+    return sum(1 for field in reading.fields.values() if field.text)
+
+
 # Campos cuyo dibujo se compara entre lecturas: aunque no se reconozcan los números, si el
 # dibujo cambia es que cambió la cantidad (lo usa el aviso de centro urbano sin producir).
 SIGNATURE_FIELDS = ("villagers", "population")
@@ -162,6 +170,8 @@ class HudService:
         self._thread: threading.Thread | None = None
         self._last_access = 0.0
         self._last_frame: Frame | None = None
+        # Forma de la barra que se está leyendo: "default" o "serif" (ver hud.PROFILES).
+        self.profile = "default"
         self._tracker = ClockTracker()
         self._base = templates_from_data(GLYPHS)
         self._learned = self._load_learned()
@@ -333,7 +343,7 @@ class HudService:
                 "Pantalla → Gráficos) y reiniciá el juego.",
             )
 
-        reading = read_hud(frame, self.templates)
+        reading = self._read(frame)
         if not reading.in_game:
             if source == "monitor" and sys.platform == "win32":
                 # No apareció la ventana del juego: se miró la esquina del monitor principal.
@@ -369,6 +379,7 @@ class HudService:
             signature = repr([(m.glyph.x0, m.glyph.y0, m.glyph.x1, m.glyph.y1, m.glyph.grid) for m in clock_field.matches])
             self._tracker.observe_signature(signature.encode(), now)
         learned_before = len(self._tracker.learned)
+        self._tracker.font = {r.name: r for r in hud.PROFILES[self.profile]}["clock"].font
         clock = self._tracker.update(clock_field.matches, now, self.templates)
         if len(self._tracker.learned) > learned_before:
             self._learned.extend(self._tracker.learned[learned_before:])
@@ -399,6 +410,7 @@ class HudService:
             "known_digits": known_digits(self.templates),
             "learned_digits": "".join(sorted({t.label for t in self._learned})),
             "problem": None,
+            "profile": self.profile,
             "diagnostics": diagnostics(reading),
             "updated_at": now,
         }
@@ -421,12 +433,30 @@ class HudService:
                 continue
         return items
 
+    def _read(self, frame: Frame) -> HudReading:
+        """Lee con cada forma de barra y se queda con la que lee más campos (a igualdad, la de
+        la vez anterior). Una barra leída con la forma equivocada lee pocos números sueltos."""
+        best_name = self.profile
+        best = read_hud(frame, self.templates, hud.PROFILES[self.profile])
+        best_count = _fields_read(best)
+        if best.in_game and best_count >= FIELDS_FOR_SURE:
+            return best
+        for name, regions in hud.PROFILES.items():
+            if name == self.profile:
+                continue
+            reading = read_hud(frame, self.templates, regions)
+            count = _fields_read(reading)
+            if reading.in_game and (not best.in_game or count > best_count):
+                best_name, best, best_count = name, reading, count
+        self.profile = best_name
+        return best
+
     def _save_unknown(self, reading: HudReading) -> None:
         """Guarda los caracteres que no se reconocieron (sin repetir) para enseñárselos después."""
         new_lines = []
         with self._samples_lock:
             for name, field in reading.fields.items():
-                region = hud.REGION_BY_NAME[name]
+                region = {r.name: r for r in hud.PROFILES[self.profile]}[name]
                 for match in field.unknown:
                     grid = match.glyph.grid
                     if len(self._sample_grids) >= MAX_SAMPLES:
@@ -492,6 +522,7 @@ class HudService:
             ],
             "known_digits": known_digits(self.templates),
             "learned_digits": "".join(sorted({t.label for t in self._learned})),
+            "profile": self.profile,
         }
 
     def teach(self, group_id: str, label: str) -> dict:

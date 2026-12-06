@@ -20,7 +20,7 @@
 - Las builds están en `app/src/coach/builds.ts`. Los tiempos no se escriben a mano: se calculan en `timing.ts`.
 - La base de conocimiento del coach con IA está en `core/src/aoetrainer_core/coach/`. `knowledge/civilizaciones.md` se genera con `python core/scripts/build_knowledge.py` (desde `game-data.json`); regenerarlo junto con los datos del juego. El `Modelfile`, `fundamentos.md`, `pros.md` y `pros_resumen.json` son los del *aoe2-coach* del dueño: cambiarlos solo si él lo pide.
 - Las voces de los avisos (`app/public/voices/`) se graban con `python app/scripts/generate_voice_clips.py <carpeta con los modelos de Piper>` desde `app/src/data/voice-phrases.json`. Si se agrega o cambia un aviso hablado, agregar la frase ahí (español e inglés) y volver a grabar.
-- Las plantillas de dígitos del HUD (`core/src/aoetrainer_core/hud_glyphs.py`) se generan con `python core/scripts/build_hud_glyphs.py core/tests/fixtures/hud` a partir de recortes etiquetados en `labels.json` y de los dígitos que la app aprendió en partidas (`learned-glyphs.json`, copiado de `%LOCALAPPDATA%/AOETRAINER/hud/`). No editarlas a mano.
+- Las plantillas de dígitos del HUD (`core/src/aoetrainer_core/hud_glyphs.py`) se generan con `python core/scripts/build_hud_glyphs.py core/tests/fixtures/hud` a partir de recortes etiquetados en `labels.json` y de los dígitos que la app aprendió en partidas (`learned-glyphs.json`, copiado de `%LOCALAPPDATA%/AOETRAINER/hud/`). Las capturas de la barra con letra serif llevan `"_profile": "serif"` en `labels.json`, y los dígitos serif que faltan se dibujan con Liberation Serif Bold (`SERIF_FONT` si no está en `/usr/share/fonts/truetype/liberation/`). No editarlas a mano.
 
 ## Idioma
 
