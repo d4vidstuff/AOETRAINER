@@ -6,6 +6,7 @@ import type { AlertKey } from './hud'
 import type { Age } from './lines'
 import type { ClockState } from './timing'
 import type { VoiceName } from './voice'
+import type { WinRect } from './windowLayout'
 
 // Estado compartido entre la ventana principal y el overlay. Se guarda en localStorage
 // (las dos ventanas comparten origen) y se avisa del cambio con un evento de Tauri.
@@ -43,21 +44,20 @@ export interface OverlaySettings {
   // Sonidos suaves para aldeano ocioso y centro urbano sin producir (0 a 1 de volumen).
   sounds: boolean
   soundVolume: number
-  // Coach con IA en el overlay: pestaña abierta y consejos en vivo.
-  overlayTab: 'game' | 'coach'
-  // Vertical (columna) u horizontal (barra), y orden de los paneles (se arrastran).
-  layout: 'vertical' | 'horizontal' | 'free'
-  // Modo libre: dónde quedó cada bloque (encabezado y paneles), en píxeles de pantalla.
-  freePositions: Record<string, { x: number; y: number }>
-  panelOrder: PanelKey[]
+  // Coach con IA en el overlay: ventana abierta y consejos en vivo.
+  aiOpen: boolean
+  // Ventanas del overlay: lugar, tamaño y tamaño del texto de cada una, en píxeles de pantalla.
+  windows: Record<string, WinRect>
+  // Monitor que cubre el overlay (el último que se eligió).
+  monitor: string | null
   // El overlay no sale en las capturas, así no tapa la barra que lee el núcleo.
   hideFromCapture: boolean
   liveTips: boolean
   liveTipEvery: number
   liveTipVoice: boolean
   alerts: Record<AlertKey, boolean>
-  // Paneles plegados (solo se ve el título).
-  collapsed: Partial<Record<PanelKey, boolean>>
+  // Ventanas plegadas (solo se ve el título).
+  collapsed: Partial<Record<string, boolean>>
 }
 
 export interface GameProgress {
@@ -82,10 +82,9 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   voiceName: 'daniela',
   sounds: true,
   soundVolume: 0.7,
-  overlayTab: 'game',
-  layout: 'vertical',
-  freePositions: {},
-  panelOrder: ['clock', 'game', 'build', 'coach', 'checklist', 'attack'],
+  aiOpen: false,
+  windows: {},
+  monitor: null,
   hideFromCapture: true,
   liveTips: true,
   liveTipEvery: 60,

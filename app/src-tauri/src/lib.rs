@@ -5,8 +5,10 @@
 //!   Al salir, la app termina el núcleo; además, el núcleo se cierra solo si este
 //!   proceso desaparece (recibe `--parent-pid`).
 //! - Al abrir, la interfaz consulta si hay una versión nueva (ver `updater`).
-//! - El overlay es una segunda ventana transparente, sin bordes y siempre encima.
-//!   Los atajos globales (Ctrl+Alt+...) funcionan con el juego en primer plano.
+//! - El overlay es una segunda ventana transparente, sin bordes y siempre encima, que cubre un
+//!   monitor entero. Sus paneles son ventanitas dibujadas por la interfaz; fuera de ellas los
+//!   clics pasan al juego (ver `watch_pointer`). Los atajos globales (Ctrl+Alt+...) funcionan
+//!   con el juego en primer plano.
 
 use std::net::TcpListener;
 use std::sync::Mutex;
@@ -19,7 +21,6 @@ mod updater;
 
 const SIDECAR: &str = "aoetrainer-core";
 const OVERLAY: &str = "overlay";
-const OVERLAY_WIDTH: f64 = 352.0;
 // Las dos ventanas comparten el entorno de WebView2, así que tienen que usar los mismos
 // argumentos (los de tauri.conf.json). El de autoplay deja sonar los avisos grabados sin
 // que haga falta un clic en el overlay.
@@ -33,6 +34,34 @@ struct Core {
 #[derive(Default)]
 struct OverlayState {
     click_through: Mutex<bool>,
+    regions: Mutex<Regions>,
+}
+
+/// Zonas del overlay con ventanas (en píxeles lógicos, desde la esquina de la ventana).
+/// Fuera de ellas los clics pasan al juego.
+#[derive(Default)]
+struct Regions {
+    rects: Vec<Region>,
+    // Mientras se arrastra o se agranda una ventana, nada deja pasar los clics.
+    hold: bool,
+    // Hasta que la interfaz manda las zonas, no se toca nada.
+    ready: bool,
+    // Otro lado cambió el paso de los clics (modo fantasma): hay que volver a aplicarlo.
+    dirty: bool,
+}
+
+#[derive(Clone, Copy, serde::Deserialize)]
+struct Region {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl Region {
+    fn contains(&self, x: f64, y: f64) -> bool {
+        x >= self.x && x <= self.x + self.width && y >= self.y && y <= self.y + self.height
+    }
 }
 
 #[tauri::command]
@@ -81,13 +110,119 @@ fn ensure_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .resizable(false)
         .shadow(false)
         .focused(false)
-        .inner_size(OVERLAY_WIDTH, 600.0)
+        .inner_size(800.0, 600.0)
         .additional_browser_args(BROWSER_ARGS);
+    // Nace cubriendo el monitor principal (un píxel menos de alto, ver coverMonitor en la
+    // interfaz); después la interfaz lo pasa al monitor que se usó la última vez.
     if let Ok(Some(monitor)) = app.primary_monitor() {
-        let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
-        builder = builder.position((size.width - OVERLAY_WIDTH - 24.0).max(0.0), 96.0);
+        let scale = monitor.scale_factor();
+        let size = monitor.size().to_logical::<f64>(scale);
+        let position = monitor.position().to_logical::<f64>(scale);
+        builder = builder
+            .position(position.x, position.y)
+            .inner_size(size.width, size.height - 1.0);
     }
-    builder.build()
+    let window = builder.build()?;
+    // Hasta que la interfaz diga dónde están sus ventanas, los clics pasan al juego.
+    let _ = window.set_ignore_cursor_events(true);
+    watch_pointer(app.clone(), window.clone());
+    Ok(window)
+}
+
+/// Posición del puntero dentro de la ventana, en píxeles lógicos (los de la interfaz).
+/// Devuelve None si la ventana está oculta.
+#[cfg(windows)]
+fn pointer_in(hwnd: isize, _window: &WebviewWindow) -> Option<(f64, f64)> {
+    use windows_sys::Win32::Foundation::{HWND, POINT};
+    use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
+    use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, IsWindowVisible};
+
+    let hwnd = hwnd as HWND;
+    unsafe {
+        if IsWindowVisible(hwnd) == 0 {
+            return None;
+        }
+        let mut point = POINT { x: 0, y: 0 };
+        if GetCursorPos(&mut point) == 0 || ScreenToClient(hwnd, &mut point) == 0 {
+            return None;
+        }
+        let dpi = GetDpiForWindow(hwnd);
+        let scale = if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 };
+        Some((point.x as f64 / scale, point.y as f64 / scale))
+    }
+}
+
+#[cfg(not(windows))]
+fn pointer_in(_hwnd: isize, window: &WebviewWindow) -> Option<(f64, f64)> {
+    if !window.is_visible().unwrap_or(false) {
+        return None;
+    }
+    let cursor = window.cursor_position().ok()?;
+    let origin = window.inner_position().ok()?;
+    let scale = window.scale_factor().ok()?;
+    Some(((cursor.x - origin.x as f64) / scale, (cursor.y - origin.y as f64) / scale))
+}
+
+/// El overlay cubre toda la pantalla: cada 25 ms se mira dónde está el puntero y los clics
+/// pasan al juego salvo encima de una ventana del overlay (o nunca, en modo fantasma).
+/// Se hace acá y no en la interfaz para que responda rápido y sin idas y vueltas.
+fn watch_pointer(app: AppHandle, window: WebviewWindow) {
+    std::thread::spawn(move || {
+        #[cfg(windows)]
+        let hwnd = loop {
+            match window.hwnd() {
+                Ok(hwnd) => break hwnd.0 as isize,
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(200)),
+            }
+        };
+        #[cfg(not(windows))]
+        let hwnd = 0isize;
+        let mut ignoring: Option<bool> = None;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            let Some(state) = app.try_state::<OverlayState>() else {
+                continue;
+            };
+            let ghost = state.click_through.lock().map(|flag| *flag).unwrap_or(false);
+            let (inside_any, hold, ready) = {
+                let Ok(mut regions) = state.regions.lock() else {
+                    continue;
+                };
+                if regions.dirty {
+                    regions.dirty = false;
+                    ignoring = None;
+                }
+                if !regions.ready {
+                    (false, false, false)
+                } else {
+                    match pointer_in(hwnd, &window) {
+                        Some((x, y)) => (regions.rects.iter().any(|r| r.contains(x, y)), regions.hold, true),
+                        // Oculta: nada que hacer.
+                        None => continue,
+                    }
+                }
+            };
+            if !ready {
+                continue;
+            }
+            let ignore = ghost || (!hold && !inside_any);
+            if ignoring != Some(ignore) && window.set_ignore_cursor_events(ignore).is_ok() {
+                ignoring = Some(ignore);
+            }
+        }
+    });
+}
+
+#[tauri::command]
+fn set_overlay_regions(app: AppHandle, regions: Vec<Region>, hold: bool) {
+    if let Some(state) = app.try_state::<OverlayState>() {
+        if let Ok(mut current) = state.regions.lock() {
+            current.rects = regions;
+            current.hold = hold;
+            current.ready = true;
+        }
+    }
 }
 
 // Los comandos que pueden crear la ventana del overlay son async: en Windows, crear una
@@ -114,6 +249,10 @@ fn apply_click_through(app: &AppHandle, enabled: bool) -> Result<(), String> {
     if let Some(state) = app.try_state::<OverlayState>() {
         if let Ok(mut flag) = state.click_through.lock() {
             *flag = enabled;
+        }
+        // La vigilancia del puntero vuelve a decidir con el modo nuevo.
+        if let Ok(mut regions) = state.regions.lock() {
+            regions.dirty = true;
         }
     }
     let _ = app.emit_to(OVERLAY, "overlay-click-through", enabled);
@@ -245,6 +384,8 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(tauri_plugin_window_state::StateFlags::POSITION | tauri_plugin_window_state::StateFlags::SIZE)
+                // El overlay cubre siempre un monitor entero: no se guarda su lugar.
+                .with_denylist(&[OVERLAY])
                 .build(),
         )
         .manage(OverlayState::default())
@@ -292,6 +433,7 @@ pub fn run() {
             hide_overlay,
             set_overlay_click_through,
             set_overlay_capture_hidden,
+            set_overlay_regions,
             updater::check_update,
             updater::install_update
         ])

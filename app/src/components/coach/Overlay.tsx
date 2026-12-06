@@ -3,21 +3,20 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Columns3,
   Ghost,
   GripVertical,
+  LayoutGrid,
   Lightbulb,
-  Move,
+  Monitor,
   Pause,
   Play,
   RotateCcw,
-  Rows3,
   Settings2,
   Shuffle,
   Swords,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 
 import { Checkbox } from '@/components/ui/checkbox'
 import { buildById, GENERAL_CHECKLIST } from '@/coach/builds'
@@ -36,19 +35,18 @@ import { civByKey, civs, VILLAGER_TRAIN_SECONDS } from '@/coach/gameData'
 import { AGE_LABELS, AGES, ageAtLeast, unitName, type Age } from '@/coach/lines'
 import { useLiveCoach } from '@/coach/liveCoach'
 import { AgeTracker, stepFromEvidence, VillagerEstimate } from '@/coach/progressTracker'
-import { FREE_BLOCK_WIDTH, useFreeLayout } from '@/coach/freeLayout'
-import { normalizeOrder, useReorder } from '@/coach/reorder'
 import {
   coverMonitor,
-  fitOverlayWindow,
-  followPointer,
   hideOverlay,
   isDesktop,
+  monitorCount,
+  nextMonitor,
   onClickThroughChange,
   onHotkey,
-  placeAtRight,
   setCaptureHidden,
   setClickThrough,
+  setOverlayRegions,
+  type Region,
 } from '@/coach/native'
 import { DEFAULT_PROGRESS, PANEL_LABELS, useOverlaySettings, useProgress, useSelection, type PanelKey } from '@/coach/store'
 import { personalize, strategiesFor } from '@/coach/strategies'
@@ -67,6 +65,16 @@ import {
 } from '@/coach/timing'
 import { playSound, soundFor, soundLength } from '@/coach/sounds'
 import { say } from '@/coach/voice'
+import {
+  CURSORS,
+  DEFAULT_WIDTH,
+  normalizeWindows,
+  RESIZE_DIRS,
+  useWindowLayout,
+  type ResizeDir,
+  type View,
+  type WinRect,
+} from '@/coach/windowLayout'
 import { BrandMark } from '@/components/BrandMark'
 import { cn } from '@/lib/utils'
 
@@ -98,61 +106,134 @@ function useNow(active: boolean): number {
   return now
 }
 
+// Bordes y esquinas para cambiar el tamaño: finos sobre el borde, un poco más grandes en las esquinas.
+const HANDLE_CLASSES: Record<ResizeDir, string> = {
+  n: '-top-1 left-3 right-3 h-2',
+  s: '-bottom-1 left-3 right-3 h-2',
+  e: '-right-1 top-3 bottom-3 w-2',
+  w: '-left-1 top-3 bottom-3 w-2',
+  ne: '-top-1 -right-1 size-3.5',
+  nw: '-top-1 -left-1 size-3.5',
+  se: '-bottom-1 -right-1 size-3.5',
+  sw: '-bottom-1 -left-1 size-3.5',
+}
+
+interface WinProps {
+  winKey: string
+  rect: WinRect | null
+  z: number
+  // Tamaño del texto: el general del overlay por el de la ventana.
+  textZoom: number
+  maxHeight: number
+  moving: boolean
+  collapsed: boolean
+  onToggle: () => void
+  onClose?: () => void
+  onMove: (event: ReactPointerEvent<HTMLElement>) => void
+  onResize: (dir: ResizeDir) => (event: ReactPointerEvent<HTMLElement>) => void
+  onFront: () => void
+}
+
+/** Una ventana del overlay: se mueve desde el título y cambia de tamaño desde bordes y esquinas. */
 function Panel({
   title,
   icon,
+  header,
   children,
   background,
-  collapsed,
-  onToggle,
-  grip,
+  win,
 }: {
   title: string
   icon?: ReactNode
-  children: ReactNode
+  // Título propio (la ventana principal muestra la civilización y los botones).
+  header?: ReactNode
+  children?: ReactNode
   background: string
-  collapsed?: boolean
-  onToggle?: () => void
-  // Asa para arrastrar el panel y cambiarlo de lugar.
-  grip?: (event: React.PointerEvent<HTMLElement>) => void
+  win: WinProps
 }) {
-  const heading = (
-    <>
-      {icon}
-      <span className="min-w-0 flex-1 truncate text-left">{title}</span>
-      {onToggle ? <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', collapsed && '-rotate-90')} /> : null}
-    </>
-  )
+  const { rect } = win
+  const style: CSSProperties = rect
+    ? {
+        left: rect.x,
+        top: rect.y,
+        width: rect.w,
+        height: win.collapsed ? undefined : (rect.h ?? undefined),
+        maxHeight: win.maxHeight,
+        zIndex: win.z,
+        background,
+      }
+    : // Todavía sin lugar: se dibuja oculta para medirla y acomodarla.
+      { left: 0, top: 0, width: DEFAULT_WIDTH * win.textZoom, visibility: 'hidden', background }
+  const body = win.collapsed ? null : children
   return (
-    <section className="overlay-panel rounded-lg border border-primary/25 px-2.5 py-2" style={{ background }}>
-      <h2 className="flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-wider text-primary uppercase">
-        {grip ? (
-          <span
-            role="button"
-            tabIndex={-1}
-            aria-label={`Arrastrar ${title} para cambiarlo de lugar`}
-            title="Arrastrá para cambiar el orden"
-            onPointerDown={grip}
-            className="-ml-1 flex shrink-0 cursor-grab touch-none items-center text-foreground/40 hover:text-primary active:cursor-grabbing"
-          >
-            <GripVertical className="size-3.5" />
-          </span>
-        ) : null}
-        {onToggle ? (
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-expanded={!collapsed}
-            className="flex min-w-0 flex-1 items-center gap-1.5 hover:text-primary/80"
-          >
-            {heading}
-          </button>
-        ) : (
-          heading
+    <section
+      data-win={win.winKey}
+      aria-label={title}
+      onPointerDownCapture={win.onFront}
+      className={cn(
+        'overlay-panel absolute flex flex-col rounded-lg border border-primary/30',
+        win.moving && 'border-primary/70 shadow-[0_10px_30px_rgba(0,0,0,0.6)]',
+      )}
+      style={style}
+    >
+      <div
+        onPointerDown={(event) => {
+          if (!(event.target as HTMLElement).closest('button, select, input, textarea')) win.onMove(event)
+        }}
+        onDoubleClick={(event) => {
+          if (!(event.target as HTMLElement).closest('button, select, input, textarea')) win.onToggle()
+        }}
+        title="Arrastrá para moverla. Bordes y esquinas: tamaño. Ctrl + rueda: texto. Doble clic: plegar."
+        className="flex shrink-0 cursor-move touch-none items-center"
+        style={{ zoom: win.textZoom }}
+      >
+        {header ?? (
+          <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 font-heading text-[11px] font-semibold tracking-wider text-primary uppercase">
+            <GripVertical className="size-3.5 shrink-0 text-foreground/35" />
+            {icon}
+            <span className="min-w-0 flex-1 truncate text-left">{title}</span>
+            <WindowButton label={win.collapsed ? 'Desplegar' : 'Plegar'} onClick={win.onToggle}>
+              <ChevronDown className={cn('size-3.5 transition-transform', win.collapsed && '-rotate-90')} />
+            </WindowButton>
+            {win.onClose ? (
+              <WindowButton label="Cerrar (se vuelve a abrir desde Configuración)" onClick={win.onClose}>
+                <X className="size-3.5" />
+              </WindowButton>
+            ) : null}
+          </h2>
         )}
-      </h2>
-      {collapsed ? null : <div className="mt-1.5">{children}</div>}
+      </div>
+      {body ? (
+        <div className="overlay-scroll min-h-0 flex-1 overflow-auto px-2.5 pb-2">
+          <div style={{ zoom: win.textZoom }}>{body}</div>
+        </div>
+      ) : null}
+      {rect
+        ? (win.collapsed ? (['e', 'w'] as ResizeDir[]) : RESIZE_DIRS).map((dir) => (
+            <span
+              key={dir}
+              aria-hidden
+              onPointerDown={win.onResize(dir)}
+              className={cn('absolute touch-none', HANDLE_CLASSES[dir])}
+              style={{ cursor: CURSORS[dir] }}
+            />
+          ))
+        : null}
     </section>
+  )
+}
+
+function WindowButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded text-foreground/55 hover:bg-primary/15 hover:text-primary"
+    >
+      {children}
+    </button>
   )
 }
 
@@ -330,85 +411,73 @@ export function Overlay() {
     void setCaptureHidden(settings.hideFromCapture).catch(() => undefined)
   }, [settings.hideFromCapture])
 
-  // La ventana se ajusta al contenido (incluido el zoom).
+  // El overlay cubre todo el monitor elegido; las ventanas se ubican cuando ya lo cubre.
   const rootRef = useRef<HTMLDivElement>(null)
-  const free = settings.layout === 'free'
-  useLayoutEffect(() => {
-    const element = rootRef.current
-    if (!element || free) return
-    // Crece enseguida, pero se achica recién si el contenido queda más chico un rato: así un
-    // aviso que aparece y se va no hace saltar la ventana.
-    let height = 0
-    let shrink: number | undefined
-    const fit = (width: number, next: number) => {
-      height = next
-      void fitOverlayWindow(width, next)
-    }
-    const observer = new ResizeObserver(() => {
-      const rect = element.getBoundingClientRect()
-      window.clearTimeout(shrink)
-      if (rect.height >= height) fit(rect.width, rect.height)
-      else shrink = window.setTimeout(() => {
-        const latest = element.getBoundingClientRect()
-        fit(latest.width, latest.height)
-      }, 1_500)
-    })
-    observer.observe(element)
+  const [view, setView] = useState<View>(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  const [placed, setPlaced] = useState(!isDesktop)
+  const [monitors, setMonitors] = useState(1)
+  useEffect(() => {
+    const onResize = () => setView({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  useEffect(() => {
+    let cancelled = false
+    void coverMonitor(settings.monitor)
+      .then((name) => {
+        if (cancelled) return
+        setView({ width: window.innerWidth, height: window.innerHeight })
+        setPlaced(true)
+        if (name && name !== settings.monitor) setSettings((prev) => ({ ...prev, monitor: name }))
+      })
+      .catch(() => setPlaced(true))
+    void monitorCount()
+      .then((count) => !cancelled && setMonitors(count))
+      .catch(() => undefined)
     return () => {
-      observer.disconnect()
-      window.clearTimeout(shrink)
+      cancelled = true
     }
-  }, [free])
+  }, [settings.monitor, setSettings])
 
-  // Modo libre: la ventana cubre el monitor y los clics pasan al juego salvo sobre un bloque.
-  const ghostRef = useRef(ghost)
+  // Le dice a la app dónde hay ventanas: fuera de ellas, los clics pasan al juego.
+  const holdRef = useRef(false)
+  const lastRegions = useRef('')
+  const sendRegions = useCallback(() => {
+    const root = rootRef.current
+    if (!root) return
+    // Unos píxeles de más alrededor, para agarrar los bordes.
+    const regions: Region[] = [...root.querySelectorAll<HTMLElement>('[data-win]')]
+      .filter((element) => element.style.visibility !== 'hidden')
+      .map((element) => {
+        const r = element.getBoundingClientRect()
+        return { x: Math.floor(r.left - 6), y: Math.floor(r.top - 6), width: Math.ceil(r.width + 12), height: Math.ceil(r.height + 12) }
+      })
+    const signature = `${holdRef.current}|${JSON.stringify(regions)}`
+    if (signature === lastRegions.current) return
+    lastRegions.current = signature
+    void setOverlayRegions(regions, holdRef.current).catch(() => {
+      lastRegions.current = ''
+    })
+  }, [])
   useEffect(() => {
-    ghostRef.current = ghost
-  }, [ghost])
-  useEffect(() => {
-    if (!free) return
-    void coverMonitor()
-    const stop = followPointer(
-      () => [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-free]') ?? [])].map((el) => el.getBoundingClientRect()),
-      () => ghostRef.current,
-    )
-    return () => {
-      stop()
-      void setClickThrough(ghostRef.current)
-      void placeAtRight(340)
-    }
-  }, [free])
+    if (!placed) return
+    sendRegions()
+    const id = window.setInterval(sendRegions, 150)
+    return () => window.clearInterval(id)
+  }, [placed, sendRegions])
+  const onHold = useCallback(
+    (hold: boolean) => {
+      holdRef.current = hold
+      sendRegions()
+    },
+    [sendRegions],
+  )
 
   const background = `rgba(38, 27, 18, ${settings.opacity})`
-  const horizontal = settings.layout === 'horizontal'
-  const savedOrder = useMemo(() => normalizeOrder(settings.panelOrder, Object.keys(PANEL_LABELS) as PanelKey[]), [settings.panelOrder])
-  const commitOrder = useCallback((panelOrder: PanelKey[]) => setSettings((prev) => ({ ...prev, panelOrder })), [setSettings])
-  const panelsRef = useRef<HTMLDivElement>(null)
-  const reorder = useReorder(savedOrder, commitOrder, horizontal ? 'x' : 'y', panelsRef)
-  const { order, dragging } = reorder
-  const commitFree = useCallback(
-    (freePositions: Record<string, { x: number; y: number }>) => setSettings((prev) => ({ ...prev, freePositions })),
-    [setSettings],
-  )
-  const freeKeys = [
-    'header',
-    ...(showSwitcher || !civ || !build ? ['switcher'] : []),
-    ...(showSettings ? ['settings'] : []),
-    ...(settings.overlayTab === 'coach' ? ['coach-ai'] : order.filter((key) => settings.panels[key])),
-  ]
-  const freeLayout = useFreeLayout(free, freeKeys, settings.freePositions, commitFree, rootRef)
-  const collapse = (key: PanelKey) => ({
-    grip: free ? freeLayout.start(key) : reorder.start(key),
-    collapsed: Boolean(settings.collapsed[key]),
-    onToggle: () =>
-      setSettings((prev) => ({ ...prev, collapsed: { ...prev.collapsed, [key]: !prev.collapsed[key] } })),
-  })
-  // Que el overlay nunca sea más alto que la pantalla: los paneles se desplazan.
-  const maxPanelsHeight = Math.max(240, (window.screen.availHeight - 80) / settings.scale - 60)
-  // En barra, el ancho tampoco pasa el de la pantalla (los paneles se desplazan de costado).
-  const maxPanelsWidth = Math.max(320, (window.screen.availWidth - 40) / settings.scale - 320)
+  const savedWindows = useMemo(() => normalizeWindows(settings.windows), [settings.windows])
+  const commitWindows = useCallback((windows: Record<string, WinRect>) => setSettings((prev) => ({ ...prev, windows })), [setSettings])
+  const showSwitcherPanel = showSwitcher || !civ || !build
   const strategies = civ ? strategiesFor(civ) : []
-
   const target = step ? step.idealSeconds + settings.tolerance : 0
   const remaining = target - seconds
   const status = !step
@@ -427,10 +496,9 @@ export function Overlay() {
     .map((s) => ({ label: TC_LABELS[s.tc!], at: s.idealSeconds + settings.tolerance, duration: tcEventSeconds(s.tc!) }))
 
   // Coach con IA en vivo: consejos con lo que lee el overlay.
-  const tab = settings.overlayTab
   const reading = hud?.status === 'reading' && !hud.clock.paused
   const live = useLiveCoach({
-    active: settings.liveTips || tab === 'coach',
+    active: settings.liveTips || settings.aiOpen,
     auto: settings.liveTips,
     every: settings.liveTipEvery,
     readAloud: settings.liveTipVoice,
@@ -453,13 +521,79 @@ export function Overlay() {
     }),
   })
   const latestTip = live.entries.find((e) => !e.question && !e.pending && e.text && !e.error)
-  const showTip = tab === 'game' && settings.liveTips && latestTip && latestTip.doneAt !== null && now - latestTip.doneAt < 30_000
+  const showTip = !settings.aiOpen && settings.liveTips && latestTip && latestTip.doneAt !== null && now - latestTip.doneAt < 30_000
 
   const checklist = [...GENERAL_CHECKLIST, ...(build?.checklist ?? [])].filter((item) => ageAtLeast(age, item.age))
   const currentChecklist = checklist.filter((item) => item.age === age || !progress.checked.includes(`${item.age}:${item.text}`))
   const advice = civ ? attackAdvice(civ, rival, age) : null
 
-  // Paneles de la pestaña Partida, en el orden que eligió el usuario (se arrastran del asa).
+  // Ventanas abiertas: la principal, las de elegir y configurar, el Coach IA y los paneles.
+  const panelVisible: Record<PanelKey, boolean> = {
+    clock: settings.panels.clock,
+    game: settings.panels.game && settings.readGame,
+    build: settings.panels.build && Boolean(step && civ),
+    coach: settings.panels.coach && Boolean(step),
+    checklist: settings.panels.checklist && Boolean(civ),
+    attack: settings.panels.attack && Boolean(civ && advice),
+  }
+  const panelKeys = (Object.keys(PANEL_LABELS) as PanelKey[]).filter((key) => panelVisible[key])
+  const windowKeys = [
+    'main',
+    ...(showSwitcherPanel ? ['switcher'] : []),
+    ...(showSettings ? ['settings'] : []),
+    ...(settings.aiOpen ? ['coach-ai'] : []),
+    ...panelKeys,
+  ]
+  const layout = useWindowLayout({
+    active: placed,
+    keys: windowKeys,
+    saved: savedWindows,
+    view,
+    scale: settings.scale,
+    container: rootRef,
+    onCommit: commitWindows,
+    onHold,
+  })
+
+  // Ctrl + rueda sobre una ventana agranda o achica su texto (y nunca hace zoom en todo el overlay).
+  const zoomBy = useRef(layout.zoomBy)
+  useEffect(() => {
+    zoomBy.current = layout.zoomBy
+  })
+  useEffect(() => {
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return
+      event.preventDefault()
+      const key = (event.target as Element | null)?.closest<HTMLElement>('[data-win]')?.dataset.win
+      if (key) zoomBy.current(key, event.deltaY < 0 ? 0.1 : -0.1)
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [])
+
+  const win = (key: string, onClose?: () => void): { win: WinProps } => {
+    const rect = layout.rect(key)
+    return {
+      win: {
+        winKey: key,
+        rect,
+        z: layout.z(key),
+        textZoom: settings.scale * (rect?.zoom ?? 1),
+        maxHeight: view.height - (rect?.y ?? 0),
+        moving: layout.busy === key,
+        collapsed: Boolean(settings.collapsed[key]),
+        onToggle: () => setSettings((prev) => ({ ...prev, collapsed: { ...prev.collapsed, [key]: !prev.collapsed[key] } })),
+        onClose,
+        onMove: layout.startMove(key),
+        onResize: (dir) => layout.startResize(key, dir),
+        onFront: () => layout.front(key),
+      },
+    }
+  }
+  // Los paneles se cierran con la X y se vuelven a abrir desde Configuración.
+  const collapse = (key: PanelKey) =>
+    win(key, () => setSettings((prev) => ({ ...prev, panels: { ...prev.panels, [key]: false } })))
+
   const panelNodes: Record<PanelKey, ReactNode> = {
     clock: (
       settings.panels.clock ? (
@@ -672,257 +806,192 @@ export function Overlay() {
     ),
   }
 
-  const showSwitcherPanel = showSwitcher || !civ || !build
   const switcherPanel = (
-    <Panel title="Civilización y estrategia" background={background} grip={free ? freeLayout.start('switcher') : undefined}>
-            <div className="flex flex-col gap-2">
-              <NativeSelect
-                value={selection.civ ?? ''}
-                onChange={(key) => {
-                  const nextCiv = civByKey(key)
-                  const options = nextCiv ? strategiesFor(nextCiv) : []
-                  setSelection({ ...selection, civ: key, build: options[0]?.build.id ?? null })
-                  setProgress((prev) => ({ ...prev, step: 0 }))
-                }}
-                options={[{ value: '', label: 'Tu civilización…' }, ...CIV_OPTIONS]}
-                ariaLabel="Tu civilización"
-              />
-              {civ ? (
-                <NativeSelect
-                  value={selection.build ?? ''}
-                  onChange={(id) => {
-                    setSelection({ ...selection, build: id || null })
-                    setProgress((prev) => ({ ...prev, step: 0 }))
-                  }}
-                  options={[{ value: '', label: 'Estrategia…' }, ...strategies.map((s) => ({ value: s.build.id, label: `${s.tier} · ${s.name}` }))]}
-                  ariaLabel="Estrategia"
-                />
-              ) : null}
-            </div>
-          </Panel>
-  )
-  const settingsPanel = (
-    <Panel title="Configuración" background={background} grip={free ? freeLayout.start('settings') : undefined}>
-            <OverlaySettingsForm settings={settings} onChange={setSettings} compact native />
-          </Panel>
-  )
-  const coachPanel = (
-    <Panel title="Coach IA en vivo" background={background} grip={free ? freeLayout.start('coach-ai') : undefined}>
-            <OverlayCoach
-              settings={settings}
-              onChange={setSettings}
-              ready={live.ready}
-              entries={live.entries}
-              busy={live.busy}
-              reading={reading}
-              onAsk={(question) => void live.ask(question)}
-              onStop={live.stop}
-              onClear={live.clear}
-            />
-          </Panel>
-  )
-  const headerContent = (
-    <>
-        <header
-          data-tauri-drag-region={free ? undefined : true}
-          onPointerDown={
-            free
-              ? (event) => {
-                  if (!(event.target as HTMLElement).closest('button')) freeLayout.start('header')(event)
-                }
-              : undefined
-          }
-          className="overlay-panel flex cursor-move items-center gap-2 rounded-lg border border-primary/40 px-2 py-1.5"
-          style={{ background }}
-        >
-          {civ ? (
-            <CivIcon civ={civ} className="pointer-events-none size-6" />
-          ) : (
-            <BrandMark className="pointer-events-none size-5 text-primary" />
-          )}
-          <div data-tauri-drag-region={free ? undefined : true} className="min-w-0 flex-1">
-            <div data-tauri-drag-region={free ? undefined : true} className="truncate text-xs font-semibold">
-              {civ ? civ.name : 'AoE2 Trainer'}
-            </div>
-            <div data-tauri-drag-region={free ? undefined : true} className="truncate text-[11px] text-foreground/60">
-              {build && civ ? personalize(build.name, civ) : 'Elegí civilización y estrategia'}
-            </div>
-          </div>
-          <IconButton label="Cambiar civilización o estrategia" onClick={() => setShowSwitcher((v) => !v)} active={showSwitcher}>
-            <Shuffle className="size-4" />
-          </IconButton>
-          <IconButton
-            label={
-              free
-                ? 'Volver a ponerlo en columna'
-                : horizontal
-                  ? 'Paneles libres por la pantalla'
-                  : 'Ponerlo en barra horizontal'
-            }
-            onClick={() =>
-              setSettings((prev) => ({
-                ...prev,
-                layout: prev.layout === 'vertical' ? 'horizontal' : prev.layout === 'horizontal' ? 'free' : 'vertical',
-              }))
-            }
-          >
-            {free ? <Rows3 className="size-4" /> : horizontal ? <Move className="size-4" /> : <Columns3 className="size-4" />}
-          </IconButton>
-          <IconButton label="Configuración" onClick={() => setShowSettings((v) => !v)} active={showSettings}>
-            <Settings2 className="size-4" />
-          </IconButton>
-          {isDesktop ? (
-            <>
-              <IconButton label="Modo fantasma (Ctrl+Alt+F)" onClick={() => void setClickThrough(!ghost)} active={ghost}>
-                <Ghost className="size-4" />
-              </IconButton>
-              <IconButton label="Ocultar (Ctrl+Alt+O)" onClick={() => void hideOverlay()}>
-                <X className="size-4" />
-              </IconButton>
-            </>
-          ) : null}
-        </header>
-
-        <div role="tablist" aria-label="Pestañas del overlay" className="grid grid-cols-2 gap-1 rounded-lg border border-primary/25 p-0.5" style={{ background }}>
-          {(
-            [
-              ['game', 'Partida'],
-              ['coach', 'Coach IA'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setSettings((prev) => ({ ...prev, overlayTab: key }))}
-              className={cn(
-                'flex items-center justify-center gap-1.5 rounded-md py-1 text-xs font-medium transition-colors',
-                tab === key ? 'bg-primary text-primary-foreground' : 'text-foreground/75 hover:bg-primary/15',
-              )}
-            >
-              {key === 'coach' ? <Bot className="size-3.5" /> : null}
-              {label}
-              {key === 'coach' && live.busy ? <span className="size-1.5 animate-pulse rounded-full bg-current" /> : null}
-            </button>
-          ))}
-        </div>
-
-        {ghost ? (
-          <div className="rounded-md px-2 py-1 text-[11px] text-foreground/80" style={{ background }}>
-            Modo fantasma: los clics pasan al juego. Ctrl+Alt+F para salir.
-          </div>
+    <Panel
+      title="Civilización y estrategia"
+      background={background}
+      {...win('switcher', civ && build ? () => setShowSwitcher(false) : undefined)}
+    >
+      <div className="flex flex-col gap-2 pt-0.5">
+        <NativeSelect
+          value={selection.civ ?? ''}
+          onChange={(key) => {
+            const nextCiv = civByKey(key)
+            const options = nextCiv ? strategiesFor(nextCiv) : []
+            setSelection({ ...selection, civ: key, build: options[0]?.build.id ?? null })
+            setProgress((prev) => ({ ...prev, step: 0 }))
+          }}
+          options={[{ value: '', label: 'Tu civilización…' }, ...CIV_OPTIONS]}
+          ariaLabel="Tu civilización"
+        />
+        {civ ? (
+          <NativeSelect
+            value={selection.build ?? ''}
+            onChange={(id) => {
+              setSelection({ ...selection, build: id || null })
+              setProgress((prev) => ({ ...prev, step: 0 }))
+            }}
+            options={[{ value: '', label: 'Estrategia…' }, ...strategies.map((s) => ({ value: s.build.id, label: `${s.tier} · ${s.name}` }))]}
+            ariaLabel="Estrategia"
+          />
         ) : null}
+      </div>
+    </Panel>
+  )
 
+  const settingsPanel = (
+    <Panel title="Configuración" background={background} {...win('settings', () => setShowSettings(false))}>
+      <div className="flex flex-col gap-3 pt-0.5">
+        <div className="flex flex-wrap gap-1.5">
+          <TextButton onClick={layout.reset} title="Vuelve a poner todas las ventanas en columna a la derecha, con su tamaño original">
+            <LayoutGrid className="size-3.5" />
+            Reacomodar ventanas
+          </TextButton>
+          {monitors > 1 ? (
+            <TextButton
+              onClick={() =>
+                void nextMonitor(settings.monitor).then((name) => {
+                  if (name) setSettings((prev) => ({ ...prev, monitor: name }))
+                })
+              }
+              title="Pasa el overlay al otro monitor"
+            >
+              <Monitor className="size-3.5" />
+              Otro monitor
+            </TextButton>
+          ) : null}
+        </div>
+        <OverlaySettingsForm settings={settings} onChange={setSettings} compact native />
+      </div>
+    </Panel>
+  )
+
+  const coachPanel = (
+    <Panel
+      title="Coach IA en vivo"
+      icon={<Bot className="size-3.5" />}
+      background={background}
+      {...win('coach-ai', () => setSettings((prev) => ({ ...prev, aiOpen: false })))}
+    >
+      <OverlayCoach
+        settings={settings}
+        onChange={setSettings}
+        ready={live.ready}
+        entries={live.entries}
+        busy={live.busy}
+        reading={reading}
+        onAsk={(question) => void live.ask(question)}
+        onStop={live.stop}
+        onClear={live.clear}
+      />
+    </Panel>
+  )
+
+  const mainHeader = (
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
+      {civ ? <CivIcon civ={civ} className="pointer-events-none size-6" /> : <BrandMark className="pointer-events-none size-5 text-primary" />}
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-xs font-semibold">{civ ? civ.name : 'AoE2 Trainer'}</div>
+        <div className="truncate text-[11px] text-foreground/60">
+          {build && civ ? personalize(build.name, civ) : 'Elegí civilización y estrategia'}
+        </div>
+      </div>
+      <IconButton label="Cambiar civilización o estrategia" onClick={() => setShowSwitcher((v) => !v)} active={showSwitcherPanel}>
+        <Shuffle className="size-4" />
+      </IconButton>
+      <IconButton
+        label="Coach IA en vivo"
+        onClick={() => setSettings((prev) => ({ ...prev, aiOpen: !prev.aiOpen }))}
+        active={settings.aiOpen}
+      >
+        <span className="relative">
+          <Bot className="size-4" />
+          {live.busy ? <span className="absolute -top-0.5 -right-0.5 size-1.5 animate-pulse rounded-full bg-primary" /> : null}
+        </span>
+      </IconButton>
+      <IconButton label="Configuración y ventanas" onClick={() => setShowSettings((v) => !v)} active={showSettings}>
+        <Settings2 className="size-4" />
+      </IconButton>
+      {isDesktop ? (
+        <>
+          <IconButton label="Modo fantasma: los clics pasan al juego (Ctrl+Alt+F)" onClick={() => void setClickThrough(!ghost)} active={ghost}>
+            <Ghost className="size-4" />
+          </IconButton>
+          <IconButton label="Ocultar (Ctrl+Alt+O)" onClick={() => void hideOverlay()}>
+            <X className="size-4" />
+          </IconButton>
+        </>
+      ) : null}
+    </div>
+  )
+
+  // Debajo del título de la ventana principal: modo fantasma, pausa, avisos y consejo de la IA.
+  const notices =
+    ghost || (hud?.status === 'reading' && hud.clock.paused) || alerts.length > 0 || showTip ? (
+      <div className="flex flex-col gap-1 pt-0.5">
+        {ghost ? (
+          <div className="text-[11px] text-foreground/80">Modo fantasma: los clics pasan al juego. Ctrl+Alt+F para salir.</div>
+        ) : null}
         {hud?.status === 'reading' && hud.clock.paused ? (
-          <div role="status" className="rounded-lg border border-primary/50 bg-background/85 px-2.5 py-1.5 text-center font-heading text-sm font-semibold tracking-wider text-primary">
+          <div
+            role="status"
+            className="rounded-md border border-primary/50 bg-background/85 px-2.5 py-1 text-center font-heading text-sm font-semibold tracking-wider text-primary"
+          >
             Partida en pausa
           </div>
         ) : null}
-
-        {alerts.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            {alerts.map((alert) => (
-              <div
-                key={alert.key}
-                role="status"
-                className={cn(
-                  'rounded-lg border px-2.5 py-1.5 text-sm font-semibold',
-                  alert.level === 'danger' && 'border-destructive/70 bg-crimson/90',
-                  alert.level === 'warning' && 'border-primary/60 bg-[oklch(0.5_0.1_70/0.9)]',
-                  alert.level === 'info' && 'border-chart-2/60 bg-[oklch(0.42_0.07_200/0.9)]',
-                )}
-              >
-                {alert.text}
-              </div>
-            ))}
+        {alerts.map((alert) => (
+          <div
+            key={alert.key}
+            role="status"
+            className={cn(
+              'rounded-md border px-2.5 py-1.5 text-sm font-semibold',
+              alert.level === 'danger' && 'border-destructive/70 bg-crimson/90',
+              alert.level === 'warning' && 'border-primary/60 bg-[oklch(0.5_0.1_70/0.9)]',
+              alert.level === 'info' && 'border-chart-2/60 bg-[oklch(0.42_0.07_200/0.9)]',
+            )}
+          >
+            {alert.text}
           </div>
-        ) : null}
-
+        ))}
         {showTip ? (
-          <div role="status" className="flex items-start gap-2 rounded-lg border border-primary/50 px-2.5 py-1.5" style={{ background }}>
+          <div role="status" className="flex items-start gap-2 rounded-md border border-primary/40 px-2 py-1.5">
             <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" />
             <p className="text-[13px] leading-snug">{latestTip.text}</p>
           </div>
         ) : null}
-
-    </>
-  )
-
-  if (free) {
-    // Cada bloque va donde se lo soltó; la ventana cubre el monitor (ver coverMonitor).
-    const block = (key: string, content: ReactNode) => {
-      const point = freeLayout.position(key)
-      return (
-        <div
-          key={key}
-          data-free={key}
-          className={cn('absolute flex flex-col gap-1.5', freeLayout.dragging === key && 'drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]')}
-          style={{
-            left: point?.x ?? 0,
-            top: point?.y ?? 0,
-            width: FREE_BLOCK_WIDTH,
-            zoom: settings.scale,
-            visibility: point ? 'visible' : 'hidden',
-          } as CSSProperties}
-        >
-          {content}
-        </div>
-      )
-    }
-    return (
-      <div ref={rootRef} className="relative h-screen w-screen overflow-hidden text-foreground select-none">
-        {block('header', headerContent)}
-        {showSwitcherPanel ? block('switcher', switcherPanel) : null}
-        {showSettings ? block('settings', settingsPanel) : null}
-        {tab === 'coach' ? block('coach-ai', coachPanel) : null}
-        {tab === 'game' ? order.map((key) => (panelNodes[key] ? block(key, panelNodes[key]) : null)) : null}
       </div>
-    )
-  }
+    ) : null
 
+  // Una capa transparente del tamaño del monitor; cada ventana va donde se la dejó.
   return (
-    <div
-      ref={rootRef}
-      className={cn('p-1 text-foreground select-none', horizontal ? 'w-max' : 'w-[340px]')}
-      style={{ zoom: settings.scale } as CSSProperties}
-    >
-      <div className={horizontal ? 'flex items-start gap-1.5' : 'flex flex-col gap-1.5'}>
-        <div className={horizontal ? 'flex w-[300px] shrink-0 flex-col gap-1.5' : 'contents'}>
-        {headerContent}
-        </div>
-
-        <div
-          ref={panelsRef}
-          className={cn(
-            'overlay-scroll flex gap-1.5',
-            horizontal
-              ? 'items-start overflow-x-auto [&>*]:max-h-[var(--panel-max)] [&>*]:w-[300px] [&>*]:shrink-0 [&>*]:overflow-y-auto' : 'flex-col overflow-y-auto',
-          )}
-          style={
-            (horizontal
-              ? { maxWidth: maxPanelsWidth, ['--panel-max' as string]: `${maxPanelsHeight}px` }
-              : { maxHeight: maxPanelsHeight }) as CSSProperties
-          }
-        >
-        {showSwitcherPanel ? switcherPanel : null}
-        {showSettings ? settingsPanel : null}
-        {tab === 'coach' ? coachPanel : null}
-        {tab === 'game'
-          ? order.map((key) =>
-              panelNodes[key] ? (
-                <div
-                  key={key}
-                  data-panel={key}
-                  className={cn(horizontal && 'w-[300px] shrink-0', dragging === key && 'opacity-60 ring-2 ring-primary/60 rounded-lg')}
-                >
-                  {panelNodes[key]}
-                </div>
-              ) : null,
-            )
-          : null}
-        </div>
-      </div>
+    <div ref={rootRef} className="relative h-screen w-screen overflow-hidden text-foreground select-none">
+      {placed ? (
+        <>
+          <Panel title="AoE2 Trainer" header={mainHeader} background={background} {...win('main')}>
+            {notices}
+          </Panel>
+          {showSwitcherPanel ? switcherPanel : null}
+          {showSettings ? settingsPanel : null}
+          {settings.aiOpen ? coachPanel : null}
+          {panelKeys.map((key) => (
+            <Fragment key={key}>{panelNodes[key]}</Fragment>
+          ))}
+        </>
+      ) : null}
     </div>
+  )
+}
+
+function TextButton({ onClick, title, children }: { onClick: () => void; title: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-2 py-1 text-[11px] text-foreground/85 hover:bg-primary/15 hover:text-primary"
+    >
+      {children}
+    </button>
   )
 }

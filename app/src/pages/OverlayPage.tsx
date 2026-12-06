@@ -1,4 +1,4 @@
-import { Info, MonitorUp } from 'lucide-react'
+import { Info, LayoutGrid, MonitorUp } from 'lucide-react'
 
 import { useApp } from '@/app/appState'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -60,11 +60,19 @@ export function OverlayPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Paneles</CardTitle>
-            <CardDescription>Qué se ve en el overlay. También se cambia desde el overlay.</CardDescription>
+            <CardTitle>Ventanas</CardTitle>
+            <CardDescription>
+              El overlay cubre toda la pantalla y cada panel es una ventanita encima del juego: se mueve desde el título, se
+              agranda o achica desde los bordes y las esquinas, y Ctrl + rueda cambia su texto. Fuera de las ventanas, los
+              clics van al juego. La X la cierra; se vuelve a abrir acá.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
             <PanelsSection settings={settings} onChange={setSettings} />
+            <Button variant="outline" size="sm" className="self-start" onClick={() => setSettings({ ...settings, windows: {} })}>
+              <LayoutGrid data-icon="inline-start" />
+              Reacomodar ventanas
+            </Button>
           </CardContent>
         </Card>
 
@@ -86,7 +94,7 @@ export function OverlayPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Tamaño y reloj</CardTitle>
+            <CardTitle>Texto y reloj</CardTitle>
             <CardDescription>
               La velocidad se detecta sola si el overlay lee el reloj del juego. "Comparar contra" suma margen al tiempo ideal.
             </CardDescription>

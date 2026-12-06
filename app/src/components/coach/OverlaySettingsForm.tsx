@@ -165,7 +165,7 @@ export function DisplaySection(props: SectionProps) {
   const set = useSetter(props)
   return (
     <div className="flex flex-col gap-4">
-      <SliderRow label="Tamaño" value={Math.round(settings.scale * 100)} min={70} max={200} onChange={(v) => set('scale', v / 100)} />
+      <SliderRow label="Tamaño del texto" value={Math.round(settings.scale * 100)} min={70} max={200} onChange={(v) => set('scale', v / 100)} />
       <SliderRow
         label="Opacidad del fondo"
         value={Math.round(settings.opacity * 100)}
