@@ -31,7 +31,7 @@ def by_number(report, number):
 
 def test_match_metadata(report):
     match = report["match"]
-    assert report["schema_version"] == 1
+    assert report["schema_version"] == 2
     assert match["map"] == "Arena"
     assert match["save_version"] == pytest.approx(66.6)
     assert match["perspective_number"] == 2
@@ -191,3 +191,58 @@ def test_warns_when_age_messages_are_not_recognized(complete_replay):
     match.uptimes = []
     report = build_report(match)
     assert any("idioma" in w for w in report["data_quality"]["warnings"])
+
+
+# --- Análisis profundo (schema 2) -------------------------------------------------------------
+
+from aoetrainer_core.analysis import tc_idle_seconds  # noqa: E402
+from aoetrainer_core.parsing import _build_id, _trade, _wall  # noqa: E402
+
+
+def test_tc_idle_counts_gaps_until_feudal_click():
+    # Sin nada encolado al empezar: 10 s parado, luego 2 aldeanos seguidos (50 s), 15 s parado.
+    assert tc_idle_seconds([(10, 25), (20, 25), (75, 25)], 120) == pytest.approx(10 + 15 + 20)
+    # Telar en el medio de la cola: no hay huecos.
+    assert tc_idle_seconds([(0, 25), (25, 25), (50, 25)], 75) == 0
+    # Lo encolado después del clic no cuenta.
+    assert tc_idle_seconds([(0, 25), (200, 25)], 100) == pytest.approx(75)
+
+
+def test_decodes_raw_commands():
+    house = {"data": [2, 0, 0, 0, 0, 0, 8, 66, 0, 0, 112, 65, 70, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 1, 46, 37, 0, 0, 48, 37, 0, 0]}
+    assert _build_id(house) == 70
+    palisade = {"data": [1, 0, 0, 0, 95, 0, 45, 0, 99, 0, 45, 0, 72, 0, 0, 0, 255, 255, 255, 255, 0, 0, 1, 1, 180, 40, 0, 0]}
+    assert _wall(palisade) == (72, 5)
+    assert _trade({"data": [1, 0, 5, 0, 53, 41, 0, 0]}) == (1, 5)
+    assert _trade({"data": [9, 0, 1, 0, 53, 41, 0, 0]}) is None
+    assert _build_id({"data": [1, 0]}) is None
+
+
+def test_production_buildings_and_tc_idle(current_replay):
+    report = analyze_file(str(current_replay))
+    viper, rival = by_number(report, 1), by_number(report, 2)
+    assert viper["tc_idle_before_feudal_s"] == pytest.approx(0.9, abs=0.5)
+    assert rival["tc_idle_before_feudal_s"] > 200
+    # Telar después del clic: 8:10 de producción sin parar son 19 aldeanos.
+    assert viper["villagers_ideal_before_feudal_click"] == 19
+    knights = viper["production"][0]
+    assert (knights["unit_id"], knights["category"], knights["count"]) == (38, "cavalry", 18)
+    assert viper["military_by_age"]["castle"] == {"cavalry": 18, "monk": 2}
+    assert viper["first_military_s"] == pytest.approx(954.138)
+    counts = {b["building_id"]: b["count"] for b in viper["buildings"]}
+    assert counts[70] == 21 and counts[50] == 24 and counts[101] == 3
+    assert len(viper["town_centers_built"]) == 1
+    assert sum(viper["actions_by_minute"]) > 0
+    assert any(r["tech_id"] == 101 for r in viper["research"])
+    texts = [i["text"] for i in report["insights"]]
+    assert "Tu primera unidad militar fue Jinete a las 15:54; la de M@ltek, Monje a las 19:18." in texts
+    assert any(t.startswith("En Castillos encolaste 20 unidades militares, sobre todo caballería (18)") for t in texts)
+    assert any("Forja" in t for t in texts)
+    assert any(t.startswith("Produjiste aldeanos casi sin parar") for t in texts)
+
+
+def test_market_and_walls_from_replay(complete_replay):
+    report = analyze_file(str(complete_replay))
+    seller = by_number(report, 2)
+    assert seller["market"]["sold"]["wood"] >= 200
+    assert seller["walls"]["palisade_tiles"] >= 1

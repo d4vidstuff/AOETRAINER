@@ -8,7 +8,9 @@ Uso (desde la raíz del repo):
 
     python app/scripts/generate_game_data.py <ruta-a-un-clon-de-aoe2techtree>
 
-Escribe app/src/data/game-data.json y copia los iconos necesarios a app/public/game/.
+Escribe app/src/data/game-data.json, el catálogo completo del árbol (app/src/data/catalog.json y
+core/src/aoetrainer_core/data/catalog.json, para el análisis de replays) y copia los iconos a
+app/public/game/.
 Volver a correrlo después de cada parche grande del juego.
 """
 
@@ -24,6 +26,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT_JSON = ROOT / "app" / "src" / "data" / "game-data.json"
 OUT_ICONS = ROOT / "app" / "public" / "game"
+OUT_CATALOG = [ROOT / "app" / "src" / "data" / "catalog.json", ROOT / "core" / "src" / "aoetrainer_core" / "data" / "catalog.json"]
+
+# Unidades de economía y transporte: no cuentan como ejército en el análisis.
+ECO_UNITS = {83, 293, 13, 17, 128, 545}
 
 LOCALE = "mx"  # Español de Latinoamérica, como en el juego.
 
@@ -135,6 +141,26 @@ def tags_of(first_line: str) -> list[str]:
             if tag not in tags:
                 tags.append(tag)
     return tags
+
+
+def unit_category(unit_id: int, raw: dict) -> str:
+    """Tipo de unidad según sus clases de armadura (las que usa el juego para los bonus)."""
+    classes = {armour["Class"] for armour in raw.get("Armours", [])}
+    if unit_id in ECO_UNITS:
+        return "eco"
+    if 25 in classes:
+        return "monk"
+    if 16 in classes and 30 not in classes:
+        return "ship"
+    if 17 in classes or 20 in classes:
+        return "siege"
+    if 28 in classes or 15 in classes:
+        return "archer"
+    if 8 in classes or 30 in classes or 5 in classes:
+        return "cavalry"
+    if 1 in classes:
+        return "infantry"
+    return "siege" if unit_id == 440 else "other"  # El petardo no tiene clase propia.
 
 
 def main(source: Path) -> None:
@@ -249,6 +275,41 @@ def main(source: Path) -> None:
             }
         )
 
+    # Catálogo de todo el árbol (todas las civs): nombre en español, tipo de unidad e icono por ID.
+    # Lo usan el análisis de replays (núcleo) y el informe (app) para lo que no está arriba.
+    catalog: dict[str, dict[str, object]] = {"units": {}, "buildings": {}, "techs": {}}
+    catalog_icons: set[tuple[str, int, str]] = set()
+    for (use_type, node_id), _picture in sorted(pictures.items()):
+        if use_type == "Unit" and str(node_id) in units_data:
+            raw = units_data[str(node_id)]
+            name = name_of(es, raw, 9000)
+            if name:
+                catalog["units"][str(node_id)] = {"name": name, "cat": unit_category(node_id, raw)}
+                catalog_icons.add(("Unit", node_id, "units"))
+        elif use_type == "Building" and str(node_id) in buildings_data:
+            name = name_of(es, buildings_data[str(node_id)], 9000)
+            if name:
+                catalog["buildings"][str(node_id)] = name
+                catalog_icons.add(("Building", node_id, "buildings"))
+        elif use_type == "Tech" and str(node_id) in techs_data:
+            name = name_of(es, techs_data[str(node_id)], 10000)
+            if name:
+                catalog["techs"][str(node_id)] = name
+                catalog_icons.add(("Tech", node_id, "techs"))
+    # Las mejoras de unidad ("Caballería ligera", "Alabardero") son tecnologías sin icono propio:
+    # se nombran como la unidad a la que mejoran y usan su icono.
+    tech_units: dict[str, int] = {}
+    for unit_key, upgrade in data["data"]["unit_upgrades"].items():
+        unit_id = int(unit_key)
+        if str(unit_id) in catalog["units"]:
+            catalog["techs"][str(upgrade["ID"])] = catalog["units"][str(unit_id)]["name"]  # type: ignore[index]
+            tech_units[str(upgrade["ID"])] = unit_id
+    catalog["tech_units"] = tech_units  # type: ignore[assignment]
+    catalog_text = json.dumps({"source": commit, **catalog}, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n"
+    for path in OUT_CATALOG:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(catalog_text, encoding="utf-8")
+
     payload = {
         "source": {"repository": "https://github.com/SiegeEngineers/aoe2techtree", "commit": commit},
         "civs": civs,
@@ -272,10 +333,15 @@ def main(source: Path) -> None:
         copy_icon("Tech", tid, "techs")
     for bid in BUILDINGS.values():
         copy_icon("Building", bid, "buildings")
+    for use_type, node_id, folder in sorted(catalog_icons):
+        copy_icon(use_type, node_id, folder)
     for age in ("dark", "feudal", "castle", "imperial"):
         shutil.copy2(source / "img" / "Ages" / f"base_{age}_age.png", OUT_ICONS / "ages" / f"{age}.png")
 
-    print(f"{len(civs)} civilizaciones, {len(icon_units)} unidades, commit {commit[:10]}")
+    print(
+        f"{len(civs)} civilizaciones; catálogo: {len(catalog['units'])} unidades, "
+        f"{len(catalog['buildings'])} edificios, {len(catalog['techs'])} tecnologías; commit {commit[:10]}"
+    )
 
 
 if __name__ == "__main__":

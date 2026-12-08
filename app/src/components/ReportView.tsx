@@ -1,6 +1,8 @@
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
-import { Clock, Crown, Swords, TriangleAlert, Users, Wheat } from 'lucide-react'
+import { Castle, Clock, Coins, Crown, Hammer, Hourglass, Swords, TriangleAlert, Users, Wheat } from 'lucide-react'
 import { createContext, useContext, type ReactNode } from 'react'
+
+import { ActivitySection, ArmySection, BuildingsSection, EconomySection, ResearchSection } from '@/components/report/Details'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -26,7 +28,7 @@ import { civByName, iconUrl } from '@/coach/gameData'
 import { formatClock, formatDate, playerColor } from '@/lib/format'
 import { mainPlayer } from '@/lib/history'
 import { cn } from '@/lib/utils'
-import { AGE_KEYS, AGE_LABELS, type MatchReport, type PlayerReport } from '@/lib/report'
+import { AGE_KEYS, AGE_LABELS, type Insight, type MatchReport, type PlayerReport } from '@/lib/report'
 
 export function CivLabel({ name, className }: { name: string; className?: string }) {
   const civ = civByName(name)
@@ -118,7 +120,7 @@ function MatchSummary({ report }: { report: MatchReport }) {
           </div>
         </div>
         {me ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
             <Stat icon={<Clock className="size-3.5" />} label="Duración" value={formatClock(match.duration_s)} />
             <Stat
               icon={<img src={iconUrl('game/ages/feudal.png')} alt="" className="size-3.5" />}
@@ -144,6 +146,22 @@ function MatchSummary({ report }: { report: MatchReport }) {
               value={me.villagers_queued_total !== null ? String(me.villagers_queued_total) : '—'}
               hint="encolados en la partida"
             />
+            {me.tc_idle_before_feudal_s != null ? (
+              <Stat
+                icon={<Hourglass className="size-3.5" />}
+                label="Centro urbano parado"
+                value={formatClock(me.tc_idle_before_feudal_s)}
+                hint="antes del clic a Feudal (mínimo)"
+              />
+            ) : null}
+            {me.production ? (
+              <Stat
+                icon={<Swords className="size-3.5" />}
+                label="Unidades militares"
+                value={String(me.production.reduce((sum, u) => sum + u.count, 0))}
+                hint={me.first_military_s != null ? `la primera a las ${formatClock(me.first_military_s)}` : 'encoladas'}
+              />
+            ) : null}
             <Stat icon={<Swords className="size-3.5" />} label="eAPM" value={me.eapm !== null ? String(me.eapm) : '—'} />
           </div>
         ) : null}
@@ -152,29 +170,47 @@ function MatchSummary({ report }: { report: MatchReport }) {
   )
 }
 
+const INSIGHT_GROUPS: { title: string; kinds: Insight['kind'][]; icon: ReactNode }[] = [
+  { title: 'Edades', kinds: ['age'], icon: <Crown className="mt-0.5 size-4 shrink-0 text-primary" /> },
+  { title: 'Economía', kinds: ['villagers', 'tc', 'eco', 'market'], icon: <Wheat className="mt-0.5 size-4 shrink-0 text-primary" /> },
+  { title: 'Ejército', kinds: ['military'], icon: <Swords className="mt-0.5 size-4 shrink-0 text-primary" /> },
+  { title: 'Mejoras', kinds: ['upgrade'], icon: <Hammer className="mt-0.5 size-4 shrink-0 text-primary" /> },
+  { title: 'Expansión y muros', kinds: ['build'], icon: <Castle className="mt-0.5 size-4 shrink-0 text-primary" /> },
+]
+
+function insightIcon(kind: Insight['kind']): ReactNode {
+  if (kind === 'tc') return <Hourglass className="mt-0.5 size-4 shrink-0 text-primary" />
+  if (kind === 'villagers') return <Users className="mt-0.5 size-4 shrink-0 text-primary" />
+  if (kind === 'market') return <Coins className="mt-0.5 size-4 shrink-0 text-primary" />
+  return INSIGHT_GROUPS.find((g) => g.kinds.includes(kind))?.icon ?? <Wheat className="mt-0.5 size-4 shrink-0 text-primary" />
+}
+
 function Insights({ report }: { report: MatchReport }) {
   if (report.insights.length === 0) return null
   return (
     <Card>
       <CardHeader>
         <CardTitle>Observaciones</CardTitle>
-        <CardDescription>Hechos de la replay, sin juicios ni objetivos inventados.</CardDescription>
+        <CardDescription>Hechos de la replay comparados con el rival, sin objetivos inventados.</CardDescription>
       </CardHeader>
-      <CardContent>
-        <ul className="grid gap-2 md:grid-cols-2">
-          {report.insights.map((insight, index) => (
-            <li key={index} className="flex gap-2.5 rounded-lg border-l-2 border-primary/70 bg-muted/40 px-3 py-2 text-sm">
-              {insight.kind === 'age' ? (
-                <Crown className="mt-0.5 size-4 shrink-0 text-primary" />
-              ) : insight.kind === 'villagers' ? (
-                <Users className="mt-0.5 size-4 shrink-0 text-primary" />
-              ) : (
-                <Wheat className="mt-0.5 size-4 shrink-0 text-primary" />
-              )}
-              <span>{insight.text}</span>
-            </li>
-          ))}
-        </ul>
+      <CardContent className="grid gap-4 lg:grid-cols-2">
+        {INSIGHT_GROUPS.map((group) => {
+          const items = report.insights.filter((i) => group.kinds.includes(i.kind))
+          if (items.length === 0) return null
+          return (
+            <section key={group.title} className="flex flex-col gap-2">
+              <h3 className="font-heading text-sm font-semibold tracking-wide text-primary">{group.title}</h3>
+              <ul className="flex flex-col gap-2">
+                {items.map((insight, index) => (
+                  <li key={index} className="flex gap-2.5 rounded-lg border-l-2 border-primary/70 bg-muted/40 px-3 py-2 text-sm">
+                    {insightIcon(insight.kind)}
+                    <span>{insight.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })}
       </CardContent>
     </Card>
   )
@@ -360,8 +396,13 @@ export function ReportView({ report, own = true }: { report: MatchReport; own?: 
       <MatchSummary report={report} />
       <Insights report={report} />
       <PlayersTable report={report} />
+      <ArmySection report={report} />
+      <EconomySection report={report} />
       <VillagerChart report={report} />
-      <EcoTechs report={report} />
+      <BuildingsSection report={report} />
+      <ResearchSection report={report} />
+      <ActivitySection report={report} />
+      {report.players.some((p) => p.research !== undefined) ? null : <EcoTechs report={report} />}
     </div>
     </OwnReport.Provider>
   )

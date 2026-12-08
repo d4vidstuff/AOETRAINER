@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import struct
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -64,6 +65,18 @@ class ParsedMatch:
     villager_queues: list[tuple[int, float, int]] = field(default_factory=list)
     # (número de jugador, segundos, "feudal" | "castle" | "imperial")
     uptimes: list[tuple[int, float, str]] = field(default_factory=list)
+    # (número de jugador, segundos, ID de tecnología): todas las investigaciones.
+    research_ids: list[tuple[int, float, int]] = field(default_factory=list)
+    # (número de jugador, segundos, ID de unidad, cantidad): todas las unidades encoladas.
+    queues: list[tuple[int, float, int, int]] = field(default_factory=list)
+    # (número de jugador, segundos, ID de edificio): edificios ordenados (no muros).
+    builds: list[tuple[int, float, int]] = field(default_factory=list)
+    # (número de jugador, segundos, ID de muro, casillas)
+    walls: list[tuple[int, float, int, int]] = field(default_factory=list)
+    # (número de jugador, segundos, "buy" | "sell", recurso 0-3, lotes de 100)
+    market: list[tuple[int, float, str, int, int]] = field(default_factory=list)
+    # (número de jugador, segundos) de cada comando: actividad por minuto.
+    action_times: list[tuple[int, float]] = field(default_factory=list)
     undecoded_commands: int = 0
 
 
@@ -113,6 +126,39 @@ def _age_from_system_message(payload: dict[str, Any], number: int) -> str | None
         if any(marker in message for marker in markers[key]):
             return key
     return None
+
+
+# --- Comandos que aoe2rec entrega como bytes ---------------------------------------------------
+# Mismo formato que documenta mgz (mgz/fast/actions.py, versiones 71094 en adelante).
+
+def _raw(action: dict[str, Any]) -> bytes:
+    return bytes(action.get("data") or [])
+
+
+def _build_id(action: dict[str, Any]) -> int | None:
+    raw = _raw(action)
+    if len(raw) < 16:
+        return None
+    _selected, _x, _y, building = struct.unpack_from("<h2xffI", raw)
+    return building
+
+
+def _wall(action: dict[str, Any]) -> tuple[int, int] | None:
+    """(ID del muro, casillas). Un tramo recto va de (x1, y1) a (x2, y2)."""
+    raw = _raw(action)
+    if len(raw) < 16:
+        return None
+    _selected, x1, y1, x2, y2, building = struct.unpack_from("<IHHHHI", raw)
+    return building, max(abs(x2 - x1), abs(y2 - y1)) + 1
+
+
+def _trade(action: dict[str, Any]) -> tuple[int, int] | None:
+    """(recurso, lotes de 100) de una compra o venta en el mercado."""
+    raw = _raw(action)
+    if len(raw) < 4:
+        return None
+    resource, amount = struct.unpack_from("<hh", raw)
+    return (resource, amount) if 0 <= resource <= 3 and amount > 0 else None
 
 
 # --- aoe2rec ---------------------------------------------------------------------------------
@@ -184,15 +230,34 @@ def parse_with_aoe2rec(data: bytes) -> ParsedMatch:
                     if number not in raw_players:
                         continue
                     actions_by_player[number] += 1
+                    match.action_times.append((number, seconds))
                     if kind == "Resign":
                         match.resigned.add(number)
                     elif kind == "Research":
-                        name = reference.technology_name(action.get("technology_type", -1))
+                        tech = action.get("technology_type", -1)
+                        name = reference.technology_name(tech)
                         if name:
                             match.research.append((number, seconds, name))
+                            match.research_ids.append((number, seconds, int(tech)))
                     elif kind in ("DeQueue", "Queue"):
-                        if action.get("unit_id") in reference.VILLAGER_UNIT_IDS:
-                            match.villager_queues.append((number, seconds, int(action.get("amount") or 1)))
+                        unit = action.get("unit_id")
+                        amount = int(action.get("amount") or 1)
+                        if isinstance(unit, int) and unit >= 0:
+                            match.queues.append((number, seconds, unit, amount))
+                        if unit in reference.VILLAGER_UNIT_IDS:
+                            match.villager_queues.append((number, seconds, amount))
+                    elif kind == "Build":
+                        building = _build_id(action)
+                        if building is not None:
+                            match.builds.append((number, seconds, building))
+                    elif kind == "Wall":
+                        wall = _wall(action)
+                        if wall:
+                            match.walls.append((number, seconds, *wall))
+                    elif kind in ("Buy", "Sell"):
+                        trade = _trade(action)
+                        if trade:
+                            match.market.append((number, seconds, kind.lower(), *trade))
 
     match.duration_s = round(elapsed_ms / 1000, 3)
     minutes = (elapsed_ms - start_ms) / 60000
@@ -264,11 +329,36 @@ def parse_with_mgz(data: bytes) -> ParsedMatch:
     for item in parsed.inputs:
         if item.player is None or item.player.number not in numbers:
             continue
+        number = item.player.number
         seconds = round(item.timestamp.total_seconds() + offset, 3)
+        payload = item.payload or {}
+        match.action_times.append((number, seconds))
         if item.type == "Research" and item.param:
-            match.research.append((item.player.number, seconds, item.param))
-        elif item.type == "Queue" and item.param == "Villager":
-            match.villager_queues.append((item.player.number, seconds, int(item.payload.get("amount") or 1)))
+            match.research.append((number, seconds, item.param))
+            if isinstance(payload.get("technology_id"), int):
+                match.research_ids.append((number, seconds, payload["technology_id"]))
+        elif item.type == "Queue":
+            amount = int(payload.get("amount") or 1)
+            unit = payload.get("unit_id")
+            if not isinstance(unit, int):
+                unit = reference.object_id(item.param)
+            if isinstance(unit, int):
+                match.queues.append((number, seconds, unit, amount))
+            if item.param == "Villager":
+                match.villager_queues.append((number, seconds, amount))
+        elif item.type == "Build":
+            building = payload.get("building_id")
+            if not isinstance(building, int):
+                building = reference.object_id(item.param)
+            if isinstance(building, int):
+                match.builds.append((number, seconds, building))
+        elif item.type in ("Buy", "Sell") and isinstance(payload.get("resource_id"), int):
+            amount = int(payload.get("amount") or 0)
+            # Las versiones viejas anotan recursos (100, 500); las nuevas, lotes de 100.
+            lots = amount // 100 if amount >= 100 else amount
+            if 0 <= payload["resource_id"] <= 3 and lots > 0:
+                match.market.append((number, seconds, item.type.lower(), payload["resource_id"], lots))
+        # Los muros de estas versiones no traen el largo de forma confiable: no se cuentan.
     for uptime in parsed.uptimes:
         if uptime.player is not None and uptime.age in age_keys:
             match.uptimes.append((uptime.player.number, round(uptime.timestamp.total_seconds(), 3), age_keys[uptime.age]))

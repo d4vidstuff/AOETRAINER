@@ -55,3 +55,17 @@ def game_type_name(game_type_id: int) -> str:
 
 def speed_name(speed: float) -> str:
     return constants()["speeds"].get(str(round(speed * 100)), "Standard")
+
+
+@lru_cache(maxsize=1)
+def _object_ids() -> dict[str, int]:
+    """Nombre en inglés de unidad o edificio -> ID (para replays viejas que solo traen el nombre)."""
+    ids: dict[str, int] = {}
+    for key, name in dataset()["objects"].items():
+        if name and name not in ids:
+            ids[name] = int(key)
+    return ids
+
+
+def object_id(name: str | None) -> int | None:
+    return _object_ids().get(name) if name else None

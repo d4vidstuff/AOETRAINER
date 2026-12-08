@@ -31,7 +31,7 @@ aoetrainer-core = "aoetrainer_core.server:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-aoetrainer_core = ["coach/Modelfile", "coach/*.json", "coach/knowledge/*.md"]
+aoetrainer_core = ["coach/Modelfile", "coach/*.json", "coach/knowledge/*.md", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

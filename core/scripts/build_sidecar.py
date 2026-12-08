@@ -70,6 +70,9 @@ def main() -> None:
         # Modelfile, conocimiento y referencias PRO del coach con IA.
         "--add-data",
         f"{CORE / 'src' / 'aoetrainer_core' / 'coach'}{os.pathsep}aoetrainer_core/coach",
+        # Catálogo del árbol del juego (nombres en español) para el análisis de replays.
+        "--add-data",
+        f"{CORE / 'src' / 'aoetrainer_core' / 'data'}{os.pathsep}aoetrainer_core/data",
     ]
     if sys.platform == "win32":
         # Sin ventana de consola al lanzarlo desde la app.

@@ -184,6 +184,13 @@ Una replay guarda los comandos de cada jugador, no el estado del juego:
 - **Llegada a cada edad:** exacta; sale de los avisos del juego. Se reconocen los idiomas principales del juego (español, inglés, portugués, chino, turco, entre otros); si la partida está en otro, la app lo avisa.
 - **Clic de investigación:** el momento del comando. Si se canceló, la replay no lo distingue.
 - **Aldeanos encolados:** cota superior de los producidos; no descuenta cancelaciones ni colas frenadas por falta de casas o recursos.
+- **Centro urbano parado antes del clic a Feudal:** simula la cola del centro urbano con los aldeanos encolados (25 s cada uno) y el Telar; es un mínimo, porque la replay no dice si faltaron recursos o casas. Se compara con los aldeanos que salen produciendo sin parar desde el minuto 0.
+- **Ejército:** todas las unidades militares encoladas (cota superior, igual que los aldeanos), por tipo (infantería, arquería, caballería, asedio, monjes, barcos) y por edad, con la primera de cada una y un gráfico por minuto.
+- **Edificios:** cuántos ordenó construir cada jugador y cuándo el primero (centros urbanos extra, casas, granjas, producción, castillos, torres), y las casillas de empalizada y muro de piedra.
+- **Tecnologías:** todo lo investigado, separado por la edad en la que se hizo el clic.
+- **Mercado:** lo comprado y vendido por recurso. **Actividad:** comandos por minuto.
+
+Con todo eso el informe arma **observaciones** comparadas con el rival: edades, aldeanos y centro urbano en Alta Edad Media, primera unidad militar, ejército de cada edad, mejoras de herrería que faltaron para lo que más hiciste (Emplumado, Armadura acolchada, Forja, armaduras de caballería e infantería), economía al llegar a Castillos (Hacha de doble filo, Carretilla, Collera), centros urbanos extra, muros y mercado. Los nombres y los iconos salen del catálogo completo del árbol del juego (`catalog.json`, generado con `generate_game_data.py`). Los informes viejos del historial se siguen viendo, sin las secciones nuevas.
 
 ### Versiones del juego
 
