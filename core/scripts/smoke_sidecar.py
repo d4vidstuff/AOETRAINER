@@ -9,6 +9,7 @@ y se cierra solo cuando termina su proceso padre.
 from __future__ import annotations
 
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -57,8 +58,13 @@ def main() -> None:
 
         with open(replay, "rb") as handle:
             report = request(f"{base}/analyze", data=handle.read(), timeout=120)
-        assert report["schema_version"] == 1, report.keys()
+        assert report["schema_version"] == 2, report.keys()
         assert len(report["players"]) >= 2, report["players"]
+        assert all("production" in p and "buildings" in p for p in report["players"]), report["players"][0].keys()
+        # El catálogo del árbol tiene que viajar en el ejecutable: sin él, las observaciones
+        # nombran "Unidad 38" en vez de la unidad.
+        unnamed = [i["text"] for i in report["insights"] if re.search(r"(Unidad|Edificio|Tecnología) \d+", i["text"])]
+        assert not unnamed, unnamed
         print("OK /analyze", report["match"]["map"], [p["civilization"] for p in report["players"]])
 
         # Lectura de la pantalla: en CI no hay juego, pero la captura tiene que funcionar
