@@ -78,7 +78,6 @@ function LastMatch() {
               variant="ghost"
               onClick={() => {
                 analysis.open(last)
-                go('analyze')
               }}
             >
               Ver informe

@@ -16,6 +16,16 @@ export interface OpenReport {
   own?: boolean
 }
 
+// Una pestaña de Informes: se abre al analizar (cargando) o al abrir una partida del historial.
+export interface ReportTab {
+  id: string
+  label: string
+  status: 'loading' | 'ready' | 'error'
+  report: MatchReport | null
+  error: string | null
+  own: boolean
+}
+
 export interface ViewedProfile {
   profileId: number
   name: string | null
@@ -29,14 +39,17 @@ export interface AppState {
   retryCore: () => Promise<void>
   updater: Updater
   analysis: {
+    // Hay un análisis en curso (uno a la vez).
     busy: boolean
-    error: string | null
-    current: OpenReport | null
     analyzingMatchId: number | null
+    tabs: ReportTab[]
+    activeTab: string | null
     analyzeFile: (file: File) => void
     analyzeMatch: (match: CommunityMatch, player: CommunityPlayer) => Promise<void>
+    // Abre una partida del historial en su pestaña (o va a la que ya estaba abierta).
     open: (entry: HistoryEntry) => void
-    close: () => void
+    selectTab: (id: string) => void
+    closeTab: (id: string) => void
   }
   // Tus partidas nuevas se analizan solas (con la cuenta vinculada).
   autoReplays: {

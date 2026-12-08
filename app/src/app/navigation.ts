@@ -11,6 +11,7 @@ export type PageId =
   | 'analyze'
   | 'players'
   | 'history'
+  | 'reports'
   | 'profile'
   | 'friends'
   | 'settings'
@@ -78,6 +79,13 @@ export const PAGES: PageInfo[] = [
     title: 'Historial',
     description: 'Las partidas que ya analizaste, guardadas en esta computadora.',
     icon: 'game/buildings/104.png',
+    group: 'analysis',
+  },
+  {
+    id: 'reports',
+    title: 'Informes',
+    description: 'Los informes de las partidas que analizaste o abriste, cada uno en su pestaña.',
+    icon: 'game/techs/230.png',
     group: 'analysis',
   },
   {

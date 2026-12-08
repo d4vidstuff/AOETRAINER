@@ -187,7 +187,7 @@ function Field({
 
 export function RoomView({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const social = useSocial()
-  const { analysis, go } = useApp()
+  const { analysis } = useApp()
   const me = social.me!
   const [room, setRoom] = useState<RoomDetail | null>(null)
   const [members, setMembers] = useState<RosterEntry[]>([])
@@ -465,7 +465,6 @@ export function RoomView({ roomId, onClose }: { roomId: string; onClose: () => v
                   onClick={() => {
                     const adapted = toCommunity(found, mySeat)
                     void analysis.analyzeMatch(adapted.match, adapted.player)
-                    go('analyze')
                   }}
                 >
                   Analizar mi replay

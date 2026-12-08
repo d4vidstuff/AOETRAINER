@@ -192,6 +192,8 @@ Una replay guarda los comandos de cada jugador, no el estado del juego:
 
 Con todo eso el informe arma **observaciones** comparadas con el rival: edades, aldeanos y centro urbano en Alta Edad Media, primera unidad militar, ejército de cada edad, mejoras de herrería que faltaron para lo que más hiciste (Emplumado, Armadura acolchada, Forja, armaduras de caballería e infantería), economía al llegar a Castillos (Hacha de doble filo, Carretilla, Collera), centros urbanos extra, muros y mercado. Los nombres y los iconos salen del catálogo completo del árbol del juego (`catalog.json`, generado con `generate_game_data.py`). Los informes viejos del historial se siguen viendo, sin las secciones nuevas.
 
+Cada informe se abre en la página **Informes**, en su propia pestaña: la que se está analizando muestra una rueda, y se pueden tener hasta 8 abiertas (al abrir otra se cierra la más vieja). Las que se abren desde el historial, Inicio o el aviso de replay automática van ahí también.
+
 ### Versiones del juego
 
 | Versión de la replay | Parser | Resultado |

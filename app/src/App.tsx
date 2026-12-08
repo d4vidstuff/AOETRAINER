@@ -21,6 +21,7 @@ import { MetaPage } from '@/pages/MetaPage'
 import { OverlayPage } from '@/pages/OverlayPage'
 import { PlayersPage } from '@/pages/PlayersPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { ReportsPage } from '@/pages/ReportsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StrategiesPage } from '@/pages/StrategiesPage'
 
@@ -33,6 +34,7 @@ const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   'coach-ai': CoachAiPage,
   players: PlayersPage,
   history: HistoryPage,
+  reports: ReportsPage,
   profile: ProfilePage,
   friends: FriendsPage,
   settings: SettingsPage,
@@ -60,7 +62,7 @@ function CoreOffline() {
 
 /** Aviso cuando se analizó sola una partida tuya. */
 function AutoReplayNotice() {
-  const { autoReplays, analysis, go } = useApp()
+  const { autoReplays, analysis } = useApp()
   const notice = autoReplays.notice
   if (!notice) return null
   const { report } = notice.entry
@@ -80,7 +82,6 @@ function AutoReplayNotice() {
             onClick={() => {
               analysis.open(notice.entry)
               autoReplays.dismiss()
-              go('analyze')
             }}
           >
             Ver informe

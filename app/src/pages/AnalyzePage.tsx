@@ -1,6 +1,5 @@
 import { useApp } from '@/app/appState'
 import { ReplayDrop } from '@/components/ReplayDrop'
-import { ReportArea } from '@/components/ReportArea'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function AnalyzePage() {
@@ -12,7 +11,7 @@ export function AnalyzePage() {
           <CardTitle>Subí una replay</CardTitle>
           <CardDescription>
             Las replays del juego están en la carpeta de partidas guardadas (savegame) de tu perfil. El análisis ocurre en tu
-            computadora y queda en el historial.
+            computadora, se abre en Informes y queda en el historial.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -23,7 +22,6 @@ export function AnalyzePage() {
           />
         </CardContent>
       </Card>
-      <ReportArea />
     </div>
   )
 }

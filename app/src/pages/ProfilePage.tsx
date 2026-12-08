@@ -1,9 +1,8 @@
 import { LoaderCircle, RefreshCw, UserRound } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useApp } from '@/app/appState'
 import { CivIcon } from '@/components/coach/GameIcon'
-import { ReportArea } from '@/components/ReportArea'
 import { Flag } from '@/components/search/Flag'
 import { MatchCard } from '@/components/search/MatchCard'
 import { ProfileSearch } from '@/components/search/ProfileSearch'
@@ -166,10 +165,8 @@ export function ProfilePage() {
 
   const summary = useMemo(() => (profileId && matches ? summarize(profileId, matches) : null), [profileId, matches])
 
-  const top = useRef<HTMLDivElement>(null)
   function analyze(match: SearchMatch, player: MatchPlayer) {
     const adapted = toCommunity(match, player)
-    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     void analysis.analyzeMatch(adapted.match, adapted.player)
   }
 
@@ -177,8 +174,7 @@ export function ProfilePage() {
   const country = summary?.country ?? (own ? account.country : null)
 
   return (
-    <div ref={top} className="flex scroll-mt-4 flex-col gap-4">
-      <ReportArea />
+    <div className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <CardTitle>Buscar un jugador</CardTitle>

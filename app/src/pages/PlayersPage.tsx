@@ -2,7 +2,6 @@ import { LoaderCircle, RotateCcw, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useApp } from '@/app/appState'
-import { ReportArea } from '@/components/ReportArea'
 import { CivGridPicker } from '@/components/search/CivGridPicker'
 import { ChipFilter, EloInput, FilterSelect } from '@/components/search/Filters'
 import { Flag } from '@/components/search/Flag'
@@ -172,7 +171,6 @@ export function PlayersPage() {
   const maxElo = useDebounced(filters.maxElo)
   const [player, setPlayer] = useState<{ profile: Pick<Profile, 'profile_id' | 'name' | 'country'>; source: Source } | null>(null)
   const [now] = useState(() => Date.now())
-  const top = useRef<HTMLDivElement>(null)
 
   const loadPros = useCallback(() => recommendedPros(leaderboard, 8), [leaderboard])
   const loadCountry = useCallback(
@@ -268,7 +266,6 @@ export function PlayersPage() {
 
   function analyze(match: SearchMatch, matchPlayer: MatchPlayer) {
     const adapted = toCommunity(match, matchPlayer)
-    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     void analysis.analyzeMatch(adapted.match, adapted.player)
   }
 
@@ -291,9 +288,7 @@ export function PlayersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4" ref={top}>
-      <ReportArea />
-
+    <div className="flex flex-col gap-4">
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
       <Card className="min-w-0">
         <CardHeader>

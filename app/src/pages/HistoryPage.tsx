@@ -27,7 +27,6 @@ export function HistoryPage() {
 
   function open(entry: HistoryEntry) {
     analysis.open(entry)
-    go('analyze')
   }
 
   return (
