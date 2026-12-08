@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 
 import type { PageId } from '@/app/navigation'
+import type { AutoNotice } from '@/lib/autoReplays'
 import type { CommunityMatch, CommunityPlayer } from '@/lib/core'
 import type { HistoryEntry } from '@/lib/history'
 import type { MatchReport } from '@/lib/report'
@@ -13,6 +14,11 @@ export interface OpenReport {
   label: string
   // false: partida de otro jugador (no se muestra como tuya ni se guarda en el historial).
   own?: boolean
+}
+
+export interface ViewedProfile {
+  profileId: number
+  name: string | null
 }
 
 export interface AppState {
@@ -32,6 +38,17 @@ export interface AppState {
     open: (entry: HistoryEntry) => void
     close: () => void
   }
+  // Tus partidas nuevas se analizan solas (con la cuenta vinculada).
+  autoReplays: {
+    enabled: boolean
+    setEnabled: (enabled: boolean) => void
+    working: boolean
+    notice: AutoNotice | null
+    dismiss: () => void
+  }
+  // Perfil que se está mirando en Perfiles (null: el tuyo).
+  profile: ViewedProfile | null
+  openProfile: (profile: ViewedProfile | null) => void
   // Partida que se le pasa al coach con IA para preguntarle sobre ella.
   coachAttachment: OpenReport | null
   askCoach: (attachment: OpenReport) => void

@@ -1,5 +1,6 @@
 import { PAGE_GROUPS, PAGES } from '@/app/navigation'
 import { useApp } from '@/app/appState'
+import { useSocial } from '@/app/socialState'
 import { iconUrl } from '@/coach/gameData'
 import {
   Sidebar,
@@ -10,6 +11,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
@@ -20,6 +22,9 @@ const CORE_LABEL = { starting: 'Iniciando núcleo…', ready: 'Núcleo listo', o
 
 export function AppSidebar() {
   const { page, go, version, core } = useApp()
+  const social = useSocial()
+  // Mensajes sin leer y solicitudes nuevas, al lado de Amigos.
+  const friendsBadge = social.totalUnread + social.pendingIncoming
   return (
     <Sidebar collapsible="none" className="h-svh border-r bg-gradient-to-b from-sidebar to-[oklch(0.12_0.016_48)]">
       <SidebarHeader className="px-3 pt-4 pb-2">
@@ -57,6 +62,11 @@ export function AppSidebar() {
                       />
                       <span>{item.title}</span>
                     </SidebarMenuButton>
+                    {item.id === 'friends' && friendsBadge > 0 ? (
+                      <SidebarMenuBadge className="top-2.5 rounded-full bg-primary text-primary-foreground">
+                        {friendsBadge > 99 ? '99+' : friendsBadge}
+                      </SidebarMenuBadge>
+                    ) : null}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

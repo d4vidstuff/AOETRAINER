@@ -1,7 +1,8 @@
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, Swords } from 'lucide-react'
 
 import { useApp } from '@/app/appState'
 import { AppProvider } from '@/app/context'
+import { SocialProvider } from '@/app/social'
 import { pageInfo, type PageId } from '@/app/navigation'
 import { AppSidebar } from '@/components/AppSidebar'
 import { UpdateButton, UpdateNotice } from '@/components/UpdateNotice'
@@ -14,20 +15,26 @@ import { cn } from '@/lib/utils'
 import { AnalyzePage } from '@/pages/AnalyzePage'
 import { CoachAiPage } from '@/pages/CoachAiPage'
 import { HistoryPage } from '@/pages/HistoryPage'
+import { FriendsPage } from '@/pages/FriendsPage'
 import { HomePage } from '@/pages/HomePage'
+import { MetaPage } from '@/pages/MetaPage'
 import { OverlayPage } from '@/pages/OverlayPage'
 import { PlayersPage } from '@/pages/PlayersPage'
+import { ProfilePage } from '@/pages/ProfilePage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StrategiesPage } from '@/pages/StrategiesPage'
 
 const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   home: HomePage,
   strategies: StrategiesPage,
+  meta: MetaPage,
   overlay: OverlayPage,
   analyze: AnalyzePage,
   'coach-ai': CoachAiPage,
   players: PlayersPage,
   history: HistoryPage,
+  profile: ProfilePage,
+  friends: FriendsPage,
   settings: SettingsPage,
 }
 
@@ -46,6 +53,42 @@ function CoreOffline() {
         <Button variant="outline" size="sm" className="mt-2" onClick={() => void retryCore()}>
           Reintentar
         </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/** Aviso cuando se analizó sola una partida tuya. */
+function AutoReplayNotice() {
+  const { autoReplays, analysis, go } = useApp()
+  const notice = autoReplays.notice
+  if (!notice) return null
+  const { report } = notice.entry
+  const result = notice.won === true ? 'ganada' : notice.won === false ? 'perdida' : null
+  return (
+    <Alert>
+      <Swords />
+      <AlertTitle>Analicé tu última partida</AlertTitle>
+      <AlertDescription>
+        <p>
+          {report.match.map ?? 'Partida'}
+          {result ? `, ${result}` : ''}. Quedó en el Historial.
+        </p>
+        <div className="mt-2 flex gap-2">
+          <Button
+            size="sm"
+            onClick={() => {
+              analysis.open(notice.entry)
+              autoReplays.dismiss()
+              go('analyze')
+            }}
+          >
+            Ver informe
+          </Button>
+          <Button size="sm" variant="ghost" onClick={autoReplays.dismiss}>
+            Cerrar
+          </Button>
+        </div>
       </AlertDescription>
     </Alert>
   )
@@ -80,6 +123,7 @@ function Shell() {
         <main id="main-content" className={cn('min-h-0 flex-1', fill ? 'overflow-hidden' : 'overflow-y-auto')}>
           <div className={cn('mx-auto flex w-full max-w-6xl flex-col gap-4 px-6', fill ? 'h-full py-4' : 'py-5')}>
             <CoreOffline />
+            <AutoReplayNotice />
             {fill ? (
               <div className="min-h-0 flex-1">
                 <Page />
@@ -98,9 +142,11 @@ function Shell() {
 export default function App() {
   return (
     <AppProvider>
-      <TooltipProvider>
-        <Shell />
-      </TooltipProvider>
+      <SocialProvider>
+        <TooltipProvider>
+          <Shell />
+        </TooltipProvider>
+      </SocialProvider>
     </AppProvider>
   )
 }

@@ -2,9 +2,10 @@ import { getVersion } from '@tauri-apps/api/app'
 import { isTauri } from '@tauri-apps/api/core'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { AppContext, type AppState, type CoreStatus, type OpenReport } from '@/app/appState'
+import { AppContext, type AppState, type CoreStatus, type OpenReport, type ViewedProfile } from '@/app/appState'
 import { usePage } from '@/app/navigation'
 import { useAccount } from '@/coach/store'
+import { useAutoReplays } from '@/lib/autoReplays'
 import { analyzeCommunityMatch, analyzeReplay, CoreError, waitForCore, type CommunityMatch, type CommunityPlayer } from '@/lib/core'
 import { formatDate } from '@/lib/format'
 import { addToHistory, type HistoryEntry } from '@/lib/history'
@@ -22,6 +23,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<OpenReport | null>(null)
   const [analyzingMatchId, setAnalyzingMatchId] = useState<number | null>(null)
   const [coachAttachment, setCoachAttachment] = useState<OpenReport | null>(null)
+  const [profile, setProfile] = useState<ViewedProfile | null>(null)
+  const autoReplays = useAutoReplays(account.profileId, core === 'ready')
 
   useEffect(() => {
     if (!isTauri()) return
@@ -105,6 +108,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         },
         close: () => setCurrent(null),
       },
+      autoReplays,
+      profile,
+      openProfile: (next) => {
+        setProfile(next)
+        go('profile')
+      },
       coachAttachment,
       askCoach: (attachment) => {
         setCoachAttachment(attachment)
@@ -112,7 +121,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       clearCoachAttachment: () => setCoachAttachment(null),
     }),
-    [page, go, version, core, retryCore, updater, busy, error, current, analyzingMatchId, analyzeFile, analyzeMatch, coachAttachment],
+    [page, go, version, core, retryCore, updater, busy, error, current, analyzingMatchId, analyzeFile, analyzeMatch, autoReplays, profile, coachAttachment],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

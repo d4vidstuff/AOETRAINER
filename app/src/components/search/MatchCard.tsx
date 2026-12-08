@@ -16,12 +16,14 @@ function PlayerRow({
   busy,
   disabled,
   onAnalyze,
+  onOpenProfile,
 }: {
   player: MatchPlayer
   highlight: boolean
   busy: boolean
   disabled: boolean
   onAnalyze: () => void
+  onOpenProfile?: () => void
 }) {
   const civ = civByKey(player.civ)
   return (
@@ -30,7 +32,18 @@ function PlayerRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 truncate text-sm">
           <Flag code={player.country} title={countryName(player.country)} />
-          <span className={cn('truncate', highlight && 'font-medium')}>{player.name}</span>
+          {onOpenProfile ? (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              title={`Ver el perfil de ${player.name}`}
+              className={cn('truncate hover:text-primary hover:underline', highlight && 'font-medium')}
+            >
+              {player.name}
+            </button>
+          ) : (
+            <span className={cn('truncate', highlight && 'font-medium')}>{player.name}</span>
+          )}
           {player.verified ? <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-label="Verificado" /> : null}
         </div>
         <div className="truncate text-[11px] text-muted-foreground">
@@ -67,6 +80,7 @@ export function MatchCard({
   analyzingMatchId,
   disabled,
   onAnalyze,
+  onOpenProfile,
   now,
 }: {
   match: SearchMatch
@@ -74,6 +88,7 @@ export function MatchCard({
   analyzingMatchId: number | null
   disabled: boolean
   onAnalyze: (match: SearchMatch, player: MatchPlayer) => void
+  onOpenProfile?: (player: MatchPlayer) => void
   now: number
 }) {
   const server = serverInfo(match.server)
@@ -110,6 +125,7 @@ export function MatchCard({
                     busy={analyzingMatchId === match.match_id}
                     disabled={disabled || analyzingMatchId !== null}
                     onAnalyze={() => onAnalyze(match, player)}
+                    onOpenProfile={onOpenProfile ? () => onOpenProfile(player) : undefined}
                   />
                 ))}
               </ul>

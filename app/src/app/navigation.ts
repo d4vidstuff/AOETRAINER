@@ -5,11 +5,14 @@ import { useCallback, useEffect, useState } from 'react'
 export type PageId =
   | 'home'
   | 'strategies'
+  | 'meta'
   | 'overlay'
   | 'coach-ai'
   | 'analyze'
   | 'players'
   | 'history'
+  | 'profile'
+  | 'friends'
   | 'settings'
 
 export interface PageInfo {
@@ -17,7 +20,7 @@ export interface PageInfo {
   title: string
   description: string
   icon: string
-  group: 'start' | 'coach' | 'analysis' | 'app'
+  group: 'start' | 'coach' | 'analysis' | 'social' | 'app'
 }
 
 export const PAGES: PageInfo[] = [
@@ -33,6 +36,13 @@ export const PAGES: PageInfo[] = [
     title: 'Civilizaciones y estrategias',
     description: 'Elegí tu civilización, el rival y la estrategia antes de jugar.',
     icon: 'game/buildings/82.png',
+    group: 'coach',
+  },
+  {
+    id: 'meta',
+    title: 'Meta y civs recomendadas',
+    description: 'Win rate y popularidad de cada civilización por ELO y mapa, y las que más te convienen a vos.',
+    icon: 'game/buildings/84.png',
     group: 'coach',
   },
   {
@@ -71,6 +81,20 @@ export const PAGES: PageInfo[] = [
     group: 'analysis',
   },
   {
+    id: 'profile',
+    title: 'Perfiles',
+    description: 'ELO, racha, civilizaciones y partidas de cualquier jugador. Empieza por el tuyo.',
+    icon: 'game/techs/8.png',
+    group: 'social',
+  },
+  {
+    id: 'friends',
+    title: 'Amigos',
+    description: 'Tus amigos de AoE2 Trainer: solicitudes, chat y salas para jugar juntos.',
+    icon: 'game/buildings/70.png',
+    group: 'social',
+  },
+  {
     id: 'settings',
     title: 'Configuración',
     description: 'Velocidad, voz, lectura de la partida, tu cuenta, actualizaciones y datos de la app.',
@@ -83,6 +107,7 @@ export const PAGE_GROUPS: { id: PageInfo['group']; label: string | null }[] = [
   { id: 'start', label: null },
   { id: 'coach', label: 'Coach en vivo' },
   { id: 'analysis', label: 'Análisis' },
+  { id: 'social', label: 'Jugadores' },
   { id: 'app', label: 'App' },
 ]
 

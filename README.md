@@ -30,8 +30,9 @@ Requiere Windows 10 u 11 con WebView2 (viene con Windows; el instalador lo desca
 La ventana principal tiene un menú lateral con iconos del juego:
 
 - **Inicio:** tu próxima partida (civilización, estrategia y rival), la última partida analizada y el estado de la lectura.
-- **Coach en vivo:** *Civilizaciones y estrategias* (buscador, filtros por tipo, favoritas y recientes, estrategias en tiers que se despliegan con la build en línea de tiempo por edad), *Overlay y avisos* (paneles, tamaño, voz y atajos) y *Coach IA* (chat, instalación del modelo, replays y referencias PRO).
-- **Análisis:** *Analizar replay*, *Buscar partidas* e *Historial* (las últimas 30 partidas analizadas quedan guardadas en la computadora).
+- **Coach en vivo:** *Civilizaciones y estrategias* (buscador, filtros por tipo, favoritas y recientes, estrategias en tiers que se despliegan con la build en línea de tiempo por edad), *Meta y civs recomendadas*, *Overlay y avisos* (paneles, tamaño, voz y atajos) y *Coach IA* (chat, instalación del modelo, replays y referencias PRO).
+- **Análisis:** *Analizar replay*, *Buscar partidas* e *Historial* (las últimas 30 partidas analizadas quedan guardadas en la computadora). Con tu cuenta vinculada, **tus partidas se analizan solas**: cada 3 minutos se fija si terminaste una, baja la replay, la analiza y te avisa (se apaga en *Configuración → Tu cuenta*).
+- **Jugadores:** *Perfiles* (el tuyo o el de cualquiera: ELO por ranking con su gráfico, últimas 10, civilizaciones y mapas con su récord y últimas partidas para analizar; también se abre tocando un nombre en cualquier partida) y *Amigos* (ver más abajo).
 - **Configuración:** velocidad, voz y sonidos, tu cuenta y tu país, actualizaciones, datos guardados, *Lectura de la partida* (prueba en vivo, diagnóstico y números para enseñarle) y créditos.
 
 El overlay **cubre toda la pantalla** (transparente) y **cada panel es una ventanita** encima del juego: se mueve arrastrándola del título, se agranda o se achica desde cualquier borde o esquina (como una ventana de Windows), y con **Ctrl + rueda** encima de ella cambia el tamaño de su texto. Se pega a los bordes de la pantalla al acercarla, la que tocás queda adelante, doble clic en el título la pliega y la X la cierra (se vuelve a abrir desde *Configuración* del overlay o desde *Overlay y avisos*). Lugar, tamaño y texto de cada ventana quedan guardados. Las ventanas nuevas se ubican solas en un hueco libre, y *Reacomodar ventanas* las vuelve a poner en columna a la derecha. Fuera de las ventanas los clics van directo al juego: la app mira el puntero cada 25 ms y solo toma el clic cuando está encima de una ventana (y nunca en modo fantasma, Ctrl+Alt+F). Con dos monitores, *Otro monitor* pasa el overlay al otro. La ventana principal tiene la civilización, la estrategia y los botones (cambiar civ, Coach IA, configuración, fantasma y ocultar); debajo aparecen los avisos, la pausa y el último consejo de la IA. El overlay no sale en las capturas de pantalla (opción *Que el overlay no tape la lectura*, prendida de fábrica): así, aunque quede encima de la barra del juego, la lectura ve los números. Tampoco aparece en tus capturas ni grabaciones; si lo querés ver ahí, apagala y dejá el overlay lejos de la barra. Si la partida deja de verse un momento, sigue mostrando la última lectura 3 segundos, y los avisos aparecen después de 1 segundo activos y se van recién 4 segundos después, para que no parpadeen.
@@ -65,7 +66,9 @@ app/    App de escritorio y overlay: Tauri 2 + React + Tailwind + shadcn/ui
 docs/   Plan y decisiones
 ```
 
-Al abrir la app, Tauri elige un puerto local libre y lanza el núcleo empaquetado (`aoetrainer-core.exe`) como proceso auxiliar. La interfaz le envía la replay por `http://127.0.0.1:<puerto>/analyze`. El análisis corre en la computadora. Solo salen a internet el buscador de partidas (aoe2companion y la API comunitaria), la consulta de actualizaciones (API de GitHub) y las descargas que pedís del coach con IA (Ollama y el modelo). El chat con el coach corre en tu PC. Si la app se cierra, el núcleo se cierra solo.
+`supabase/` tiene el servidor de AoE2 Trainer (meta, amigos, chat y salas): migraciones y la función que junta partidas. Ver `supabase/README.md`.
+
+Al abrir la app, Tauri elige un puerto local libre y lanza el núcleo empaquetado (`aoetrainer-core.exe`) como proceso auxiliar. La interfaz le envía la replay por `http://127.0.0.1:<puerto>/analyze`. El análisis corre en la computadora. Solo salen a internet el buscador de partidas (aoe2companion y la API comunitaria), la consulta de actualizaciones (API de GitHub), las descargas que pedís del coach con IA (Ollama y el modelo) y el servidor de AoE2 Trainer (estadísticas del meta y, si creás tu perfil, amigos, chat y salas). El chat con el coach corre en tu PC. Si la app se cierra, el núcleo se cierra solo.
 
 ## Desarrollo
 
@@ -132,6 +135,25 @@ Filtros: clasificación (mapa aleatorio o guerras imperiales, 1v1 o por equipos)
 - La API no filtra por civilización, mapa ni región: esos filtros se aplican sobre las partidas cargadas.
 - Las replays descargadas se guardan en `%LOCALAPPDATA%\AOETRAINER\replays` para no bajarlas dos veces.
 - La duración de la lista es tiempo real; la del informe es tiempo de juego (a velocidad normal corre más rápido).
+
+## Meta y civs recomendadas
+
+Win rate, partidas y popularidad de cada civilización en partidas ranked recientes, por ranking (1v1 o equipos), ELO (rangos fijos o *Tu ELO*, ±150 del tuyo), mapa y período (7, 14 o 28 días). En 1v1 no cuentan los espejos; cada win rate trae su margen y las civs con menos de 60 partidas se ven más claras. Tocar una civ abre sus estrategias.
+
+**Recomendadas para vos** parte del meta con esos filtros (con cautela si hay pocas partidas) y lo corrige con tu récord con cada civ en tus últimas ~60 partidas. En 1v1 se puede elegir **contra** qué civ jugás: entonces ordena por cómo le va a cada una contra esa.
+
+Los datos los junta el servidor de AoE2 Trainer: cada 30 minutos toma una página al azar del ranking de 1v1 y otra del de equipos en aoe2companion y guarda las últimas partidas de esos jugadores (unas 3.700 por día, 28 días). No se leen de aoe2insights: no tiene una API pública y sus reglas piden no leer sus estadísticas de forma automática.
+
+## Amigos
+
+Chat y salas solo entre amigos de AoE2 Trainer:
+
+- **Tu perfil:** se crea una vez con un nombre; la cuenta queda guardada en la PC (sin mail ni contraseña) y recibe un **código de amigo** (como `K7MQ-2XPA`). Si tenés la cuenta del juego vinculada, tus amigos ven tu perfil.
+- **Solicitudes:** solo te agrega quien tiene tu código, y vos aceptás o rechazás. Podés quitar o **bloquear** a cualquiera (no te vuelve a escribir ni a pedir).
+- **Chat** en tiempo real con cada amigo, con mensajes sin leer en el menú.
+- **Salas:** el dueño invita amigos y pone mapa y contraseña del lobby; cada uno elige equipo, civilización y *listo*, y hay chat de sala. Cuando arranca la partida, el dueño toca *Arrancamos*; al terminar, la app la encuentra entre las partidas de los integrantes y cada uno puede analizar su replay. El lobby se crea en el juego: la app no puede crearlo.
+
+Los mensajes se guardan en el servidor de AoE2 Trainer (Supabase). Si borrás los datos de la app, se pierden el código y la lista de amigos.
 
 ## Coach con IA
 

@@ -158,7 +158,7 @@ function PlayerList({
 }
 
 export function PlayersPage() {
-  const { core, analysis } = useApp()
+  const { core, analysis, openProfile } = useApp()
   const [account, setAccount] = useAccount()
   const [selection] = useSelection()
   const ready = core === 'ready'
@@ -423,6 +423,7 @@ export function PlayersPage() {
                 analyzingMatchId={analysis.analyzingMatchId}
                 disabled={!ready || analysis.busy}
                 onAnalyze={analyze}
+                onOpenProfile={(player) => openProfile({ profileId: player.profile_id, name: player.name })}
                 now={now}
               />
             ))}

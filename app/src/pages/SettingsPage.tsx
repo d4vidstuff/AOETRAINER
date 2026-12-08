@@ -59,7 +59,7 @@ function ConfirmButton({
 }
 
 export function SettingsPage() {
-  const { version, updater, core } = useApp()
+  const { version, updater, core, autoReplays } = useApp()
   const [settings, setSettings] = useOverlaySettings()
   const history = useHistory()
   const [account, setAccount] = useAccount()
@@ -124,6 +124,15 @@ export function SettingsPage() {
               }
             />
           )}
+          {account.profileId ? (
+            <ToggleRow
+              id="auto-replays"
+              label="Analizar mis partidas solas"
+              description="Cada 3 minutos mira si terminaste una partida, baja la replay, la analiza y la guarda en el Historial."
+              checked={autoReplays.enabled}
+              onChange={autoReplays.setEnabled}
+            />
+          ) : null}
           <FilterSelect
             id="settings-country"
             label="Tu país"
