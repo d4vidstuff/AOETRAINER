@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
-from . import hud
+from . import hud, hud_age
 from .hud import Frame, HudReading, Template, read_hud, template_to_data, templates_from_data
 from .hud_clock import ClockTracker
 from .hud_glyphs import GLYPHS
@@ -110,21 +110,18 @@ def field_signature(reading: hud.FieldReading | None) -> str | None:
 
 # Escudo de la edad (el número romano en el círculo, al lado del nombre de la edad). Cambia
 # recién cuando se llega a la edad nueva.
-AGE_EMBLEM_BOX = (584, 6, 622, 44)
-
-
 def age_emblem(frame: hud.Frame) -> dict:
-    """Huella del número romano de la edad y si es el "I" de la Alta Edad Media."""
-    glyphs = [g for g in hud.extract_glyphs(frame.whiteness(AGE_EMBLEM_BOX)) if g.height >= 3]
-    if not glyphs:
-        return {"signature": None, "dark": None}
-    shape = [(g.width, g.height, tuple(round(v, 1) for v in g.grid)) for g in glyphs]
-    tall = [g for g in glyphs if g.height >= 12]
-    return {
-        "signature": hashlib.sha1(repr(shape).encode()).hexdigest()[:12],
-        # Un solo trazo alto y fino: "I".
-        "dark": len(tall) == 1 and len(glyphs) == 1 and tall[0].width <= 5,
-    }
+    """Número romano de la edad (I, II, III, IV) y la edad que corresponde; None si no se ve."""
+    if frame.width < hud_age.AGE_EMBLEM_BOX[2] or frame.height < hud_age.AGE_EMBLEM_BOX[3]:
+        return {"numeral": None, "age": None, "strokes": None}
+    return hud_age.classify(frame.whiteness(hud_age.AGE_EMBLEM_BOX))
+
+
+# Recorte del escudo y el nombre de la edad que se guarda como muestra.
+EMBLEM_SAMPLE_BOX = (560, 0, 800, 50)
+# Muestras del escudo por sesión: una por número reconocido y unas pocas sin reconocer.
+UNKNOWN_EMBLEM_SAMPLES = 5
+UNKNOWN_EMBLEM_EVERY_S = 60.0
 
 
 def known_digits(templates: list[Template]) -> dict[str, str]:
@@ -180,6 +177,10 @@ class HudService:
             hud._grid(item["pixels"], 0, 0, item["w"] - 1, item["h"] - 1) for item in self._read_samples()
         ]
         self._state: dict = self._empty_state("starting", "Buscando la partida…")
+        # Muestras del escudo de la edad guardadas en esta sesión.
+        self._emblems_saved: set[str] = set()
+        self._unknown_emblems = 0
+        self._last_unknown_emblem = float("-inf")
 
     # --- plantillas aprendidas ---
 
@@ -227,7 +228,7 @@ class HudService:
             "idle": None,
             "has_idle": None,
             "signatures": {name: None for name in SIGNATURE_FIELDS},
-            "age": {"signature": None, "dark": None},
+            "age": {"numeral": None, "age": None, "strokes": None},
             "known_digits": known_digits(self.templates),
             "learned_digits": "",
             "problem": None,
@@ -385,6 +386,8 @@ class HudService:
             self._learned.extend(self._tracker.learned[learned_before:])
             self._save_learned()
         self._save_unknown(reading)
+        emblem = age_emblem(frame)
+        self._save_emblem(frame, emblem, now)
 
         return {
             "status": "reading",
@@ -406,7 +409,7 @@ class HudService:
             "idle": reading.idle,
             "has_idle": reading.has_idle,
             "signatures": {name: field_signature(reading.fields.get(name)) for name in SIGNATURE_FIELDS},
-            "age": age_emblem(frame),
+            "age": emblem,
             "known_digits": known_digits(self.templates),
             "learned_digits": "".join(sorted({t.label for t in self._learned})),
             "problem": None,
@@ -414,6 +417,33 @@ class HudService:
             "diagnostics": diagnostics(reading),
             "updated_at": now,
         }
+
+    def _save_emblem(self, frame: Frame, emblem: dict, now: float) -> None:
+        """Guarda el escudo la primera vez que se ve cada número y, de a poco, los que no se reconocen.
+
+        Sirven para revisar la lectura de la edad con capturas reales (escudo-*.png).
+        """
+        numeral = emblem.get("numeral")
+        if numeral is not None:
+            if numeral in self._emblems_saved:
+                return
+            self._emblems_saved.add(numeral)
+            name = numeral
+        else:
+            if self._unknown_emblems >= UNKNOWN_EMBLEM_SAMPLES or now - self._last_unknown_emblem < UNKNOWN_EMBLEM_EVERY_S:
+                return
+            self._unknown_emblems += 1
+            self._last_unknown_emblem = now
+            name = "desconocido"
+        x0, y0, x1, y1 = EMBLEM_SAMPLE_BOX
+        if frame.width < x1 or frame.height < y1:
+            return
+        try:
+            self._directory.mkdir(parents=True, exist_ok=True)
+            path = self._directory / f"escudo-{name}-{datetime.now():%Y%m%d-%H%M%S-%f}.png"
+            path.write_bytes(png_bytes(frame.crop(EMBLEM_SAMPLE_BOX)))
+        except OSError:
+            pass
 
     def _samples_path(self) -> Path:
         return self._directory / "muestras.jsonl"

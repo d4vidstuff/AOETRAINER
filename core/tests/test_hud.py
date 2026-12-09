@@ -513,15 +513,80 @@ def test_signatures_follow_the_drawing_even_without_reading_it():
     assert blind == signature("hud-4.png", "villagers")
 
 
-def test_age_emblem_of_the_dark_age():
+def _emblem_variant(name: str, brightness: float) -> Frame:
+    from PIL import Image, ImageEnhance
+
+    image = ImageEnhance.Brightness(Image.open(FIXTURES / name).convert("RGB")).enhance(brightness)
+    return Frame(image.width, image.height, image.tobytes(), "RGB")
+
+
+def _synthetic_numeral(numeral: str, spacing: int = 7, brightness: float = 1.0) -> Frame:
+    """El escudo de hud-1.png con el palo de la I repetido (II, III) o con una V dibujada (IV).
+
+    Todavía no hay capturas reales de Feudal en adelante: esto prueba la lógica de contar trazos.
+    """
+    from PIL import Image, ImageDraw, ImageEnhance
+
+    image = Image.open(FIXTURES / "hud-1.png").convert("RGB")
+    stroke = image.crop((595, 16, 606, 36))
+    shape = stroke.convert("L").point(lambda v: 255 if v >= 170 else 0)
+    image.paste(image.crop((586, 16, 597, 36)), (595, 16))  # borra la I
+    offsets = {"I": [0], "II": [-(spacing // 2), spacing - spacing // 2], "III": [-spacing, 0, spacing], "IV": [-6]}
+    for dx in offsets[numeral]:
+        image.paste(stroke, (595 + dx, 16), shape)
+    if numeral == "IV":
+        draw = ImageDraw.Draw(image)
+        draw.line([(598, 18), (603, 34)], fill=(235, 235, 235), width=2)
+        draw.line([(609, 18), (604, 34)], fill=(235, 235, 235), width=2)
+    image = ImageEnhance.Brightness(image).enhance(brightness)
+    return Frame(image.width, image.height, image.tobytes(), "RGB")
+
+
+@pytest.mark.parametrize("brightness", [0.45, 0.6, 0.8, 1.0, 1.3, 1.6])
+def test_age_emblem_reads_the_dark_age_with_any_brightness(brightness):
     from aoetrainer_core.hud_reader import age_emblem
 
-    emblems = [age_emblem(load(name)) for name in ("hud-1.png", "hud-3.png", "hud-4.png")]
-    assert all(e["dark"] is True for e in emblems)
-    assert len({e["signature"] for e in emblems}) == 1
-    # Sin nada dibujado (captura negra): no se sabe.
-    black = Frame(1110, 50, bytes(1110 * 50 * 3), "RGB")
-    assert age_emblem(black) == {"signature": None, "dark": None}
+    # Antes una captura un poco más oscura daba otra "huella" y se tomaba como la edad siguiente.
+    for name in ("hud-1.png", "hud-3.png", "hud-4.png", "hud-5.png"):
+        assert age_emblem(_emblem_variant(name, brightness)) == {"numeral": "I", "age": "dark", "strokes": 1}
+
+
+@pytest.mark.parametrize("numeral,age", [("I", "dark"), ("II", "feudal"), ("III", "castle"), ("IV", "imperial")])
+@pytest.mark.parametrize("spacing", [6, 7, 9])
+@pytest.mark.parametrize("brightness", [0.5, 1.0, 1.4])
+def test_age_emblem_counts_the_strokes_of_the_numeral(numeral, age, spacing, brightness):
+    from aoetrainer_core.hud_reader import age_emblem
+
+    read = age_emblem(_synthetic_numeral(numeral, spacing, brightness))
+    assert (read["numeral"], read["age"]) == (numeral, age)
+
+
+def test_age_emblem_unknown_without_an_emblem():
+    from aoetrainer_core.hud_reader import age_emblem
+
+    nothing = {"numeral": None, "age": None, "strokes": None}
+    assert age_emblem(Frame(1110, 50, bytes(1110 * 50 * 3), "RGB")) == nothing
+    assert age_emblem(Frame(10, 10, bytes(10 * 10 * 3), "RGB")) == nothing
+    # Ruido sin un número en el medio.
+    import random
+
+    rng = random.Random(1)
+    noise = bytes(rng.randrange(0, 120) for _ in range(1110 * 50 * 3))
+    assert age_emblem(Frame(1110, 50, noise, "RGB"))["numeral"] is None
+
+
+def test_emblem_samples_are_saved_once_per_numeral(tmp_path):
+    from aoetrainer_core.hud_reader import HudService
+
+    service = HudService(directory=tmp_path)
+    dark = load("hud-1.png")
+    for second in range(3):
+        service._save_emblem(dark, {"numeral": "I"}, float(second))
+    service._save_emblem(dark, {"numeral": None}, 10.0)
+    service._save_emblem(dark, {"numeral": None}, 20.0)  # muy seguido: no
+    service._save_emblem(dark, {"numeral": None}, 80.0)
+    names = sorted(p.name.split("-")[1] for p in tmp_path.glob("escudo-*.png"))
+    assert names == ["I", "desconocido", "desconocido"]
 
 
 def test_game_window_capture_falls_back_to_printwindow_when_black(monkeypatch):

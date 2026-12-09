@@ -334,7 +334,7 @@ export function Overlay() {
 
     // La build sigue lo que se ve: aldeanos (leídos o calculados por la población) y la edad
     // del escudo. Con cada lectura se recalcula qué pasos ya están hechos.
-    const detectedAge = ageTracker.current.update(hud, currentAge)
+    const detectedAge = ageTracker.current.update(hud)
     const { count, estimated } = villagerEstimate.current.update(hud, detectedAge ?? currentAge)
     setSeen((prev) =>
       prev.villagers === count && prev.estimated === estimated && prev.age === detectedAge

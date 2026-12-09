@@ -30,8 +30,8 @@ export interface HudState {
   has_idle: boolean | null
   // Huella del dibujo de cada contador: cambia cuando cambia el número, aunque no se reconozca.
   signatures?: { villagers: string | null; population: string | null }
-  // Escudo de la edad: huella del número romano y si es el "I" de la Alta Edad Media.
-  age?: { signature: string | null; dark: boolean | null }
+  // Escudo de la edad: el número romano reconocido (I, II, III, IV) y la edad; null si no se ve.
+  age?: { numeral: string | null; age: Age | null; strokes: number | null }
   known_digits: Record<string, string>
   learned_digits: string
   frame_age: number | null
