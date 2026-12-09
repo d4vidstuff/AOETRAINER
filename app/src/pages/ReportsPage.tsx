@@ -120,7 +120,7 @@ export function ReportsPage() {
                 </Button>
               </div>
             </div>
-            <ReportView report={tab.report} own={tab.own} />
+            <ReportView key={tab.id} report={tab.report} own={tab.own} />
           </>
         ) : null}
       </div>

@@ -12,6 +12,7 @@ export type PageId =
   | 'players'
   | 'history'
   | 'reports'
+  | 'progress'
   | 'profile'
   | 'friends'
   | 'settings'
@@ -86,6 +87,13 @@ export const PAGES: PageInfo[] = [
     title: 'Informes',
     description: 'Los informes de las partidas que analizaste o abriste, cada uno en su pestaña.',
     icon: 'game/techs/230.png',
+    group: 'analysis',
+  },
+  {
+    id: 'progress',
+    title: 'Tu progreso',
+    description: 'Cómo vienen tus tiempos, aldeanos y centro urbano partida a partida, contra el objetivo que elijas.',
+    icon: 'game/techs/101.png',
     group: 'analysis',
   },
   {

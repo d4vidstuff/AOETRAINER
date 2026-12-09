@@ -2,6 +2,7 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { Castle, Clock, Coins, Crown, Hammer, Hourglass, Swords, TriangleAlert, Users, Wheat } from 'lucide-react'
 import { createContext, useContext, type ReactNode } from 'react'
 
+import { BuildComparisonSection } from '@/components/report/BuildComparison'
 import { ActivitySection, ArmySection, BuildingsSection, EconomySection, ResearchSection } from '@/components/report/Details'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -396,6 +397,7 @@ export function ReportView({ report, own = true }: { report: MatchReport; own?: 
       <MatchSummary report={report} />
       <Insights report={report} />
       <PlayersTable report={report} />
+      <BuildComparisonSection report={report} />
       <ArmySection report={report} />
       <EconomySection report={report} />
       <VillagerChart report={report} />

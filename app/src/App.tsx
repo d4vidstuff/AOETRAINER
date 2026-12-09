@@ -21,6 +21,7 @@ import { MetaPage } from '@/pages/MetaPage'
 import { OverlayPage } from '@/pages/OverlayPage'
 import { PlayersPage } from '@/pages/PlayersPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { ProgressPage } from '@/pages/ProgressPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StrategiesPage } from '@/pages/StrategiesPage'
@@ -35,6 +36,7 @@ const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   players: PlayersPage,
   history: HistoryPage,
   reports: ReportsPage,
+  progress: ProgressPage,
   profile: ProfilePage,
   friends: FriendsPage,
   settings: SettingsPage,
