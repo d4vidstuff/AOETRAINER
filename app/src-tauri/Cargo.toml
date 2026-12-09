@@ -20,6 +20,8 @@ tauri = { version = "2.13.0", features = [] }
 tauri-plugin-shell = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-window-state = "2"
+# Avisos de Windows (mensajes y solicitudes de amigos, partida en curso).
+tauri-plugin-notification = "2"
 # Actualizaciones: consulta de releases en GitHub y verificación del instalador.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "http2", "system-proxy"] }
 semver = "1"

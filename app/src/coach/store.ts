@@ -145,12 +145,16 @@ export function useSharedState<T>(key: string, fallback: T): [T, (value: T | ((p
     latest.current = value
   }, [value])
   const eventName = `shared-state:${key}`
+  const localEvent = `shared-state-local:${key}`
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === PREFIX + key) setValue(read(key, fallback))
     }
     window.addEventListener('storage', onStorage)
+    // Otras partes de esta misma ventana que usan la misma clave.
+    const onLocal = (event: Event) => setValue((event as CustomEvent<T>).detail)
+    window.addEventListener(localEvent, onLocal)
     let unlisten: (() => void) | undefined
     let cancelled = false
     if (isTauri()) {
@@ -162,11 +166,12 @@ export function useSharedState<T>(key: string, fallback: T): [T, (value: T | ((p
     return () => {
       cancelled = true
       window.removeEventListener('storage', onStorage)
+      window.removeEventListener(localEvent, onLocal)
       unlisten?.()
     }
     // fallback es un valor constante de módulo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, eventName])
+  }, [key, eventName, localEvent])
 
   const update = useCallback(
     (next: T | ((prev: T) => T)) => {
@@ -174,9 +179,10 @@ export function useSharedState<T>(key: string, fallback: T): [T, (value: T | ((p
       latest.current = resolved
       setValue(resolved)
       write(key, resolved)
+      window.dispatchEvent(new CustomEvent(localEvent, { detail: resolved }))
       if (isTauri()) void emit(eventName, resolved)
     },
-    [key, eventName],
+    [key, eventName, localEvent],
   )
 
   return [value, update]

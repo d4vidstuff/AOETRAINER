@@ -2,6 +2,7 @@ import { FileSearch, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { useApp } from '@/app/appState'
+import { CloudHistoryCard } from '@/components/CloudHistoryCard'
 import { CivLabel } from '@/components/ReportView'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ export function HistoryPage() {
   }
 
   return (
+    <div className="flex flex-col gap-4">
     <Card>
       <CardHeader>
         <CardTitle>Partidas analizadas</CardTitle>
@@ -139,5 +141,7 @@ export function HistoryPage() {
         )}
       </CardContent>
     </Card>
+    <CloudHistoryCard />
+    </div>
   )
 }

@@ -16,6 +16,10 @@ Proyecto `aoetrainer` (`bgmmhhggpdnaormdvbpx`, São Paulo, plan gratis). La app 
   - Bloquear corta todo.
   - Tope de 20 mensajes por minuto.
   - Las funciones (`send_friend_request`, `friend_list`, `room_start`, etc.) solo las usan usuarios con sesión.
+- **Historial en la nube** (`match_history`, `history_keys`):
+  - Copia de las partidas analizadas de cada usuario, si activa la copia en la app. Cada uno ve y cambia solo lo suyo; como mucho 300 partidas (al guardar una nueva se borran las más viejas).
+  - `history_backup_code()` crea el código de recuperación (16 letras y números) y lo devuelve una sola vez; el servidor guarda solo su hash en `history_keys`, que nadie lee desde afuera.
+  - `restore_history(código)` copia esas partidas a la cuenta que llama (otra PC u otra instalación). No duplica las que ya tiene.
 
 ## Cambios
 

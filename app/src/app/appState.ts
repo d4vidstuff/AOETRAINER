@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react'
 
 import type { PageId } from '@/app/navigation'
 import type { AutoNotice } from '@/lib/autoReplays'
+import type { CloudHistory } from '@/lib/cloudHistory'
+import type { LiveMatchState } from '@/lib/liveMatch'
 import type { CommunityMatch, CommunityPlayer } from '@/lib/core'
 import type { HistoryEntry } from '@/lib/history'
 import type { MatchReport } from '@/lib/report'
@@ -60,6 +62,12 @@ export interface AppState {
     dismiss: () => void
   }
   // Perfil que se está mirando en Perfiles (null: el tuyo).
+  // Tu partida en curso y lo público de tu rival (con la cuenta vinculada).
+  liveMatch: LiveMatchState
+  // Copia del historial en la nube.
+  cloud: CloudHistory
+  // Práctica guiada: buscar ya las replays nuevas del juego.
+  practice: { checking: boolean; check: () => Promise<void> }
   profile: ViewedProfile | null
   openProfile: (profile: ViewedProfile | null) => void
   // Partida que se le pasa al coach con IA para preguntarle sobre ella.

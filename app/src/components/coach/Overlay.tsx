@@ -84,6 +84,7 @@ import { CivIcon, GameIcons, UnitIcon } from './GameIcon'
 import { NativeSelect } from './NativeSelect'
 import { OverlayCoach } from './OverlayCoach'
 import { OverlaySettingsForm } from './OverlaySettingsForm'
+import { DRILL_BY_ID, liveGoal, usePractice, type Drill } from '@/lib/practice'
 
 const CIV_OPTIONS = civs.map((civ) => ({ value: civ.key, label: civ.name }))
 
@@ -237,6 +238,24 @@ function WindowButton({ label, onClick, children }: { label: string; onClick: ()
   )
 }
 
+/** Meta del ejercicio de práctica: cuánto falta o si ya se logró. */
+function DrillGoal({ drill, seconds, age, villagers }: { drill: Drill; seconds: number; age: Age | null; villagers: number | null }) {
+  const goal = liveGoal(drill, seconds, age, villagers)
+  return (
+    <p
+      className={cn(
+        'mt-1 flex items-center gap-1.5 rounded border px-2 py-1 text-xs',
+        goal.state === 'ok' && 'border-emerald-400/50 text-emerald-300',
+        goal.state === 'missed' && 'border-red-400/50 text-red-300',
+        goal.state === 'pending' && 'border-primary/40 text-foreground/90',
+      )}
+    >
+      <span className="font-semibold text-primary">Práctica</span>
+      {goal.text}
+    </p>
+  )
+}
+
 function IconButton({ label, onClick, children, active }: { label: string; onClick: () => void; children: ReactNode; active?: boolean }) {
   return (
     <button
@@ -264,6 +283,9 @@ export function Overlay() {
   const hud = useHud(settings.readGame, settings.speed)
   const now = useNow(progress.clock.running)
 
+  // Ejercicio de práctica activo (se elige en la ventana principal).
+  const [practice] = usePractice()
+  const drill = practice.active ? (DRILL_BY_ID[practice.active] ?? null) : null
   const civ = civByKey(selection.civ)
   const rival = civByKey(selection.rival)
   const build = buildById(selection.build)
@@ -628,6 +650,9 @@ export function Overlay() {
                   />
                 </div>
               </div>
+            ) : null}
+            {drill ? (
+              <DrillGoal drill={drill} seconds={seconds} age={seen.age} villagers={seen.villagers} />
             ) : null}
             {gameClock && hud ? (
               <p className="mt-1 text-[11px] text-emerald-300/90">

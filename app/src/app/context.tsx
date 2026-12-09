@@ -6,6 +6,9 @@ import { AppContext, type AppState, type CoreStatus, type OpenReport, type Repor
 import { usePage } from '@/app/navigation'
 import { useAccount } from '@/coach/store'
 import { useAutoReplays } from '@/lib/autoReplays'
+import { useCloudHistory } from '@/lib/cloudHistory'
+import { useLiveMatch } from '@/lib/liveMatch'
+import { usePracticeRunner } from '@/lib/usePracticeRunner'
 import { analyzeCommunityMatch, analyzeReplay, CoreError, waitForCore, type CommunityMatch, type CommunityPlayer } from '@/lib/core'
 import { formatDate } from '@/lib/format'
 import { addToHistory, type HistoryEntry } from '@/lib/history'
@@ -27,6 +30,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [coachAttachment, setCoachAttachment] = useState<OpenReport | null>(null)
   const [profile, setProfile] = useState<ViewedProfile | null>(null)
   const autoReplays = useAutoReplays(account.profileId, core === 'ready')
+  const liveMatch = useLiveMatch(account.profileId, core === 'ready')
+  const cloud = useCloudHistory()
+  const practice = usePracticeRunner(core === 'ready')
 
   useEffect(() => {
     if (!isTauri()) return
@@ -127,6 +133,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         },
       },
       autoReplays,
+      liveMatch,
+      cloud,
+      practice,
       profile,
       openProfile: (next) => {
         setProfile(next)
@@ -139,7 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       clearCoachAttachment: () => setCoachAttachment(null),
     }),
-    [page, go, version, core, retryCore, updater, busy, tabs, activeTab, putTab, analyzingMatchId, analyzeFile, analyzeMatch, autoReplays, profile, coachAttachment],
+    [page, go, version, core, retryCore, updater, busy, tabs, activeTab, putTab, analyzingMatchId, analyzeFile, analyzeMatch, autoReplays, liveMatch, cloud, practice, profile, coachAttachment],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

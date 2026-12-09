@@ -15,6 +15,7 @@ import { DEFAULT_ACCOUNT, DEFAULT_SETTINGS, useAccount, useOverlaySettings } fro
 import { FilterSelect } from '@/components/search/Filters'
 import { ProfileSearch } from '@/components/search/ProfileSearch'
 import { clearHistory, useHistory } from '@/lib/history'
+import { notifyDesktop, useNotificationSettings } from '@/lib/notify'
 import { COUNTRIES, countryName, guessCountry } from '@/lib/search'
 
 const REPO = 'https://github.com/d4vidstuff/AOETRAINER'
@@ -63,6 +64,7 @@ export function SettingsPage() {
   const [settings, setSettings] = useOverlaySettings()
   const history = useHistory()
   const [account, setAccount] = useAccount()
+  const [notifications, setNotifications] = useNotificationSettings()
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,6 +96,35 @@ export function SettingsPage() {
           <VoicePicker settings={settings} onChange={setSettings} />
           <div className="border-t pt-3">
             <SoundPicker settings={settings} onChange={setSettings} />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Avisos de Windows</CardTitle>
+          <CardDescription>
+            Aparecen cuando la app está minimizada o detrás de otra ventana. Mientras jugás, Windows puede guardarlos
+            para después (Asistente de concentración).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <ToggleRow
+            id="settings-notify-social"
+            label="Mensajes, solicitudes de amistad e invitaciones a salas"
+            checked={notifications.social}
+            onChange={(social) => setNotifications({ ...notifications, social })}
+          />
+          <ToggleRow
+            id="settings-notify-match"
+            label="Al empezar una partida tuya: quién es tu rival"
+            checked={notifications.liveMatch}
+            onChange={(liveMatch) => setNotifications({ ...notifications, liveMatch })}
+          />
+          <div>
+            <Button size="sm" variant="outline" onClick={() => void notifyDesktop('AoE2 Trainer', 'Así se ven los avisos.')}>
+              Probar un aviso
+            </Button>
           </div>
         </CardContent>
       </Card>

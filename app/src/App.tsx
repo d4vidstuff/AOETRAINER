@@ -21,6 +21,9 @@ import { MetaPage } from '@/pages/MetaPage'
 import { OverlayPage } from '@/pages/OverlayPage'
 import { PlayersPage } from '@/pages/PlayersPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { DesktopNotifications } from '@/components/DesktopNotifications'
+import { LiveMatchCard } from '@/components/LiveMatchCard'
+import { PracticePage } from '@/pages/PracticePage'
 import { ProgressPage } from '@/pages/ProgressPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
@@ -37,6 +40,7 @@ const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   history: HistoryPage,
   reports: ReportsPage,
   progress: ProgressPage,
+  practice: PracticePage,
   profile: ProfilePage,
   friends: FriendsPage,
   settings: SettingsPage,
@@ -127,6 +131,7 @@ function Shell() {
           <div className={cn('mx-auto flex w-full max-w-6xl flex-col gap-4 px-6', fill ? 'h-full py-4' : 'py-5')}>
             <CoreOffline />
             <AutoReplayNotice />
+            {page === 'home' ? null : <LiveMatchCard compact />}
             {fill ? (
               <div className="min-h-0 flex-1">
                 <Page />
@@ -138,6 +143,7 @@ function Shell() {
         </main>
       </SidebarInset>
       <UpdateNotice updater={updater} />
+      <DesktopNotifications />
     </SidebarProvider>
   )
 }

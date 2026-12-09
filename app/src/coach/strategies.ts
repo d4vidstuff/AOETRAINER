@@ -100,6 +100,17 @@ export function personalize(text: string, civ: Civ): string {
     .replaceAll('{unique}', unique)
 }
 
+/** Nombre de la build para mostrar: con las unidades de la civilización o, sin civilización, genérico. */
+export function buildTitle(build: Build, civ: Civ | null): string {
+  if (civ) return personalize(build.name, civ)
+  return build.name
+    .replaceAll('{light_cav}', 'caballería ligera')
+    .replaceAll('{heavy_cav}', 'caballería pesada')
+    .replaceAll('{eagle}', 'Exploradores águila')
+    .replaceAll('{archer}', 'arqueros')
+    .replaceAll('{unique}', 'unidad única')
+}
+
 export function isAvailable(build: Build, civ: Civ): boolean {
   if (build.needsUnique && civ.unique_units.length === 0) return false
   return build.requires.every((line) => resolveLine(civ, line) !== null)

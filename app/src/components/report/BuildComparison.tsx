@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { compareBuild, ON_TIME_S, rankBuilds, type Milestone, type MilestoneStatus } from '@/coach/buildCompare'
 import { civByName } from '@/coach/gameData'
+import { buildTitle } from '@/coach/strategies'
 import { AGE_LABELS as BUILD_AGE_LABELS } from '@/coach/lines'
 import { formatClock } from '@/lib/format'
 import { mainPlayer } from '@/lib/history'
@@ -100,7 +101,7 @@ export function BuildComparisonSection({ report }: { report: MatchReport }) {
             <SelectContent>
               {ranked.map((b, index) => (
                 <SelectItem key={b.id} value={b.id}>
-                  {b.name}
+                  {buildTitle(b, civ)}
                   {index === 0 ? ' · la más parecida' : ''}
                 </SelectItem>
               ))}

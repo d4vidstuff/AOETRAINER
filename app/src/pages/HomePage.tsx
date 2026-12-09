@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '@/app/appState'
 import { pageInfo, type PageId } from '@/app/navigation'
 import { BrandMark } from '@/components/BrandMark'
+import { LiveMatchCard } from '@/components/LiveMatchCard'
 import { CivLabel } from '@/components/ReportView'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -238,6 +239,7 @@ export function HomePage() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Hero />
+      <LiveMatchCard />
       <NextGame />
       <LastMatch />
       <ReadingStatus />

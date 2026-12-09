@@ -8,6 +8,7 @@ export type PageId =
   | 'meta'
   | 'overlay'
   | 'coach-ai'
+  | 'practice'
   | 'analyze'
   | 'players'
   | 'history'
@@ -59,6 +60,13 @@ export const PAGES: PageInfo[] = [
     title: 'Coach IA',
     description: 'Preguntale al coach (Qwen 3 4B en tu PC) sobre AoE2, tus partidas y las de los PRO.',
     icon: 'game/units/125.png',
+    group: 'coach',
+  },
+  {
+    id: 'practice',
+    title: 'Práctica guiada',
+    description: 'Ejercicios contra la IA con una meta: el overlay te marca cuánto falta y cada partida cuenta como intento.',
+    icon: 'game/buildings/12.png',
     group: 'coach',
   },
   {

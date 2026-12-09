@@ -64,12 +64,35 @@ export function addToHistory(entry: Omit<HistoryEntry, 'id' | 'analyzedAt'>, now
   return full
 }
 
+// Avisos de borrados hechos por la persona (no los recortes por espacio): la copia en la nube
+// borra lo mismo.
+const removalListeners = new Set<(ids: string[] | 'all') => void>()
+
+export function onHistoryRemoved(listener: (ids: string[] | 'all') => void): () => void {
+  removalListeners.add(listener)
+  return () => {
+    removalListeners.delete(listener)
+  }
+}
+
 export function removeFromHistory(id: string): void {
   writeHistory(readHistory().filter((e) => e.id !== id))
+  for (const listener of removalListeners) listener([id])
 }
 
 export function clearHistory(): void {
   writeHistory([])
+  for (const listener of removalListeners) listener('all')
+}
+
+/** Suma partidas (las de la nube) sin repetir: quedan las más nuevas por fecha de análisis. */
+export function mergeIntoHistory(entries: HistoryEntry[]): number {
+  const current = readHistory()
+  const known = new Set(current.map((e) => e.id))
+  const added = entries.filter((e) => e && e.report && e.id && !known.has(e.id))
+  if (added.length === 0) return 0
+  writeHistory([...current, ...added].sort((a, b) => b.analyzedAt.localeCompare(a.analyzedAt)))
+  return added.filter((e) => readHistory().some((x) => x.id === e.id)).length
 }
 
 export function useHistory(): HistoryEntry[] {
