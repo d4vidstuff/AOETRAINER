@@ -495,7 +495,8 @@ export function Overlay() {
     [sendRegions],
   )
 
-  const background = `rgba(38, 27, 18, ${settings.opacity})`
+  // Color del tema (--overlay-panel) con la opacidad elegida.
+  const background = `color-mix(in oklab, var(--overlay-panel) ${Math.round(settings.opacity * 100)}%, transparent)`
   const savedWindows = useMemo(() => normalizeWindows(settings.windows), [settings.windows])
   const commitWindows = useCallback((windows: Record<string, WinRect>) => setSettings((prev) => ({ ...prev, windows })), [setSettings])
   const showSwitcherPanel = showSwitcher || !civ || !build

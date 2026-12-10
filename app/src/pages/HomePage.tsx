@@ -198,7 +198,7 @@ function Shortcuts() {
             key={id}
             type="button"
             onClick={() => go(id)}
-            className="group flex flex-col items-center gap-2 rounded-xl border bg-card bg-gradient-to-b from-primary/[0.06] to-transparent p-3 text-center text-sm shadow-[inset_0_1px_0_rgb(255_226_170/0.06)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_10px_24px_-12px_rgb(0_0_0/0.8)]"
+            className="quick-tile group flex flex-col items-center gap-2 rounded-xl border bg-card bg-gradient-to-b from-primary/[0.06] to-transparent p-3 text-center text-sm shadow-[inset_0_1px_0_rgb(255_226_170/0.06)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_10px_24px_-12px_rgb(0_0_0/0.8)]"
           >
             <img
               src={iconUrl(page.icon)}
@@ -217,10 +217,10 @@ function Shortcuts() {
 function Hero() {
   const { version } = useApp()
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-[#3b2715] via-[#24180e] to-[#170f09] px-6 py-5 shadow-[inset_0_1px_0_rgb(255_226_170/0.1),0_16px_40px_-20px_rgb(0_0_0/0.9)] md:col-span-2">
+    <section className="hero-banner relative overflow-hidden rounded-2xl border border-primary/30 px-6 py-5 md:col-span-2">
       <BrandMark className="pointer-events-none absolute -top-6 -right-4 size-48 text-primary/[0.07]" />
       <div className="relative flex items-center gap-4">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-primary/50 bg-gradient-to-b from-[#4a3219] to-[#24180d] shadow-[inset_0_1px_0_rgb(255_220_150/0.2)]">
+        <span className="brand-tile flex size-14 shrink-0 items-center justify-center rounded-2xl border border-primary/50">
           <BrandMark className="size-8 text-primary" />
         </span>
         <div className="min-w-0">

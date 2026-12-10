@@ -7,7 +7,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Cinzel Variable', serif;
+    --font-heading: var(--app-font-heading);
     --font-sans: 'Geist Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-crimson: var(--crimson);
@@ -52,6 +52,10 @@
 }
 
 :root {
+    /* Letra de los títulos: cada tema elige la suya. */
+    --app-font-heading: 'Cinzel Variable', serif;
+    /* Fondo de los paneles del overlay (la opacidad la pone la configuración). */
+    --overlay-panel: rgb(38 27 18);
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -84,6 +88,13 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+}
+
+html[data-theme="classic"], html:not([data-theme]) {
+    --sidebar-bg: linear-gradient(to bottom, var(--sidebar), oklch(0.12 0.016 48));
+    --brand-tile: linear-gradient(to bottom, #3a2716, #22170d);
+    --brand-tile-light: rgb(255 220 150 / 0.15);
+    --hero-bg: linear-gradient(to bottom right, #3b2715, #24180e, #170f09);
 }
 
 /* Tema de AoE2 Trainer: madera de nogal, dorado y el carmesí de los botones del juego,
@@ -125,7 +136,7 @@
 }
 
 /* Fondo de la ventana principal: un brillo dorado suave arriba, como la luz sobre el pergamino. */
-html:not(.overlay-window) body {
+html[data-theme="classic"]:not(.overlay-window) body {
     background-image:
         radial-gradient(ellipse 80% 45% at 60% -10%, oklch(0.81 0.125 84 / 7%), transparent 70%),
         radial-gradient(ellipse 60% 40% at 0% 100%, oklch(0.46 0.15 27 / 6%), transparent 70%);
@@ -143,6 +154,19 @@ html:not(.overlay-window) body {
     @apply font-sans;
     }
 }
+/* Piezas con color propio de cada tema: barra lateral, recuadro del logo y bienvenida. */
+.app-sidebar {
+    background: var(--sidebar-bg);
+}
+.brand-tile {
+    background: var(--brand-tile);
+    box-shadow: inset 0 1px 0 var(--brand-tile-light);
+}
+.hero-banner {
+    background: var(--hero-bg);
+    box-shadow: inset 0 1px 0 var(--brand-tile-light), 0 16px 40px -20px rgb(0 0 0 / 0.9);
+}
+
 /* Ventana del overlay: fondo transparente, solo se ven los paneles. */
 html.overlay-window,
 html.overlay-window body,
@@ -160,7 +184,7 @@ html.overlay-window #root {
 /* --- Terminaciones --- */
 
 /* Tarjetas: un brillo cálido arriba, borde superior iluminado y sombra profunda. */
-html:not(.overlay-window) [data-slot="card"] {
+html[data-theme="classic"]:not(.overlay-window) [data-slot="card"] {
     background-image: linear-gradient(180deg, rgb(255 226 170 / 0.045), transparent 140px);
     box-shadow:
         inset 0 1px 0 rgb(255 226 170 / 0.07),
@@ -169,7 +193,7 @@ html:not(.overlay-window) [data-slot="card"] {
 }
 
 /* Botón principal: dorado con relieve suave. */
-[data-slot="button"][data-variant="default"] {
+html[data-theme="classic"] [data-slot="button"][data-variant="default"] {
     background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 60%);
     box-shadow:
         inset 0 1px 0 rgb(255 255 255 / 0.25),
@@ -183,9 +207,359 @@ html:not(.overlay-window) [data-slot="card"] {
 }
 
 /* Paneles del overlay: brillo arriba y sombra para despegarlos del juego. */
-.overlay-panel {
+html[data-theme="classic"] .overlay-panel {
     background-image: linear-gradient(180deg, rgb(255 226 170 / 0.06), transparent 80px);
     box-shadow:
         inset 0 1px 0 rgb(255 226 170 / 0.08),
         0 6px 18px rgb(0 0 0 / 0.45);
+}
+
+/* ======================================================================================
+   Tema shadcn: la paleta neutra original de shadcn/ui, letra Geist, sin degradados.
+   ====================================================================================== */
+
+html.dark[data-theme="shadcn"] {
+    --app-font-heading: 'Geist Variable', sans-serif;
+    --sidebar-bg: var(--sidebar);
+    --brand-tile: oklch(0.269 0 0);
+    --brand-tile-light: oklch(1 0 0 / 0.08);
+    --hero-bg: linear-gradient(to bottom right, oklch(0.24 0 0), oklch(0.18 0 0));
+    --overlay-panel: oklch(0.205 0 0);
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --crimson: oklch(0.396 0.141 25.723);
+    --crimson-foreground: oklch(0.985 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.488 0.243 264.376);
+    --chart-2: oklch(0.696 0.17 162.48);
+    --chart-3: oklch(0.769 0.188 70.08);
+    --chart-4: oklch(0.627 0.265 303.9);
+    --chart-5: oklch(0.645 0.246 16.439);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+html[data-theme="shadcn"] .font-heading {
+    letter-spacing: -0.01em;
+}
+
+html[data-theme="shadcn"] .quick-tile {
+    background-image: none;
+    box-shadow: none;
+}
+
+html[data-theme="shadcn"] .gold-rule {
+    background: var(--border);
+}
+
+/* Overlay: tarjetas neutras de shadcn, título en minúsculas y sombra simple. */
+html[data-theme="shadcn"] .overlay-panel {
+    border-color: oklch(1 0 0 / 10%);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px -8px oklch(0 0 0 / 0.55);
+}
+
+html[data-theme="shadcn"] .overlay-scroll,
+html[data-theme="glass"] .overlay-scroll {
+    scrollbar-color: oklch(1 0 0 / 0.22) transparent;
+}
+
+/* ======================================================================================
+   Tema Liquid Glass: vidrio que refracta lo de atrás (un filtro SVG por tamaño, --glass-lens),
+   brillo especular en los bordes y un reflejo que sigue al puntero.
+   ====================================================================================== */
+
+html.dark[data-theme="glass"] {
+    --app-font-heading: 'Geist Variable', sans-serif;
+    --sidebar-bg: oklch(1 0 0 / 0.06);
+    --brand-tile: linear-gradient(160deg, oklch(1 0 0 / 0.28), oklch(1 0 0 / 0.06));
+    --brand-tile-light: oklch(1 0 0 / 0.5);
+    --hero-bg: linear-gradient(135deg, oklch(1 0 0 / 0.16), oklch(1 0 0 / 0.04) 60%, oklch(0.74 0.14 243 / 0.12));
+    --radius: 1rem;
+    /* Desenfoque del vidrio: poco, para que se vea la refracción del canto. */
+    --glass-blur: 3px;
+    --overlay-panel: oklch(0.21 0.03 268);
+    --background: oklch(0.19 0.035 270 / 0.78);
+    --foreground: oklch(0.985 0.004 270);
+    --card: oklch(1 0 0 / 0.07);
+    --card-foreground: oklch(0.985 0.004 270);
+    --popover: oklch(0.25 0.03 270 / 0.7);
+    --popover-foreground: oklch(0.985 0.004 270);
+    --primary: oklch(0.74 0.14 243);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(1 0 0 / 0.1);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(1 0 0 / 0.08);
+    --muted-foreground: oklch(0.88 0.015 270 / 0.74);
+    --accent: oklch(1 0 0 / 0.14);
+    --accent-foreground: oklch(0.99 0 0);
+    --destructive: oklch(0.68 0.2 22);
+    --crimson: oklch(0.6 0.2 18);
+    --crimson-foreground: oklch(0.99 0 0);
+    --border: oklch(1 0 0 / 0.16);
+    --input: oklch(1 0 0 / 0.18);
+    --ring: oklch(0.74 0.14 243 / 0.7);
+    --chart-1: oklch(0.74 0.14 243);
+    --chart-2: oklch(0.8 0.13 190);
+    --chart-3: oklch(0.72 0.19 350);
+    --chart-4: oklch(0.84 0.15 82);
+    --chart-5: oklch(0.79 0.17 150);
+    --sidebar: oklch(1 0 0 / 0.06);
+    --sidebar-foreground: oklch(0.97 0.004 270);
+    --sidebar-primary: oklch(0.74 0.14 243);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-accent: oklch(1 0 0 / 0.14);
+    --sidebar-accent-foreground: oklch(0.99 0 0);
+    --sidebar-border: oklch(1 0 0 / 0.12);
+    --sidebar-ring: oklch(0.74 0.14 243 / 0.7);
+}
+
+/* El fondo que se ve a través del vidrio: luces de color y líneas finas para que la
+   refracción se note en los bordes. Es una variable porque cada superficie de vidrio lo repite
+   en su capa refractada. */
+html.dark[data-theme="glass"] {
+    --glass-base: oklch(0.17 0.045 272);
+    --glass-wallpaper:
+        repeating-linear-gradient(118deg, oklch(1 0 0 / 0.055) 0 1px, transparent 1px 56px),
+        repeating-linear-gradient(28deg, oklch(1 0 0 / 0.025) 0 1px, transparent 1px 140px),
+        radial-gradient(42rem 30rem at 10% 6%, oklch(0.6 0.21 292 / 0.6), transparent 70%),
+        radial-gradient(38rem 28rem at 92% 14%, oklch(0.72 0.15 212 / 0.5), transparent 70%),
+        radial-gradient(46rem 34rem at 72% 96%, oklch(0.66 0.21 352 / 0.42), transparent 70%),
+        radial-gradient(32rem 26rem at 16% 88%, oklch(0.8 0.15 78 / 0.36), transparent 70%),
+        linear-gradient(160deg, oklch(0.21 0.06 268), oklch(0.17 0.05 300) 55%, oklch(0.19 0.06 232));
+    /* Tinte del vidrio y borde especular (más claro donde "pega la luz"). */
+    --glass-tint: oklch(1 0 0 / 0.07);
+    --glass-rim: linear-gradient(
+        155deg,
+        oklch(1 0 0 / 0.7),
+        oklch(1 0 0 / 0.14) 20%,
+        oklch(1 0 0 / 0) 42%,
+        oklch(1 0 0 / 0.04) 68%,
+        oklch(1 0 0 / 0.36)
+    );
+}
+
+html[data-theme="glass"]:not(.overlay-window) body {
+    background-color: var(--glass-base);
+    background-image: var(--glass-wallpaper);
+    background-size: 100vw 100vh;
+    background-attachment: fixed;
+}
+
+html[data-theme="glass"]:not(.overlay-window) [data-slot="sidebar-inset"] {
+    background: transparent;
+}
+
+html[data-theme="glass"] .quick-tile {
+    background-color: var(--card);
+    background-image: none;
+}
+
+html[data-theme="glass"] .font-heading {
+    letter-spacing: -0.015em;
+}
+
+html[data-theme="glass"] ::selection {
+    background: oklch(0.74 0.14 243 / 0.45);
+}
+
+/* Superficies de vidrio: tarjetas, barra lateral y menús flotantes. */
+html[data-theme="glass"]:not(.overlay-window) :is(
+    [data-slot="card"],
+    .app-sidebar,
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="sheet-content"],
+    [data-slot="tooltip-content"],
+    .hero-banner,
+    .quick-tile
+) {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.8) brightness(1.08);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.8) brightness(1.08);
+    box-shadow:
+        inset 0 1px 0 0 oklch(1 0 0 / 0.4),
+        inset 0 -1px 0 0 oklch(1 0 0 / 0.08),
+        inset 0 0 22px 0 oklch(1 0 0 / 0.05),
+        0 12px 34px -12px oklch(0.05 0.03 270 / 0.6),
+        0 2px 6px -2px oklch(0 0 0 / 0.3);
+}
+
+/* Con refracción: la superficie lleva el borde especular en su propio borde y, por debajo del
+   contenido, una copia del fondo de la ventana alineada al píxel (--glass-left/--glass-top) a la
+   que se le aplica la lente (--glass-lens). */
+html[data-theme="glass"][data-refraction="on"]:not(.overlay-window) [data-glass-lens] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid transparent;
+    background: var(--glass-rim) border-box;
+    /* La lente rellena las esquinas con lo de adentro: se recorta con la forma de la superficie. */
+    overflow: hidden;
+}
+
+html[data-theme="glass"][data-refraction="on"]:not(.overlay-window) [data-glass-lens]::before {
+    z-index: -1;
+    padding: 0;
+    -webkit-mask: none;
+    mask: none;
+    background-color: var(--glass-base);
+    background-image: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass-wallpaper);
+    background-size: 100vw 100vh;
+    background-position: calc(var(--glass-left, 0px) * -1) calc(var(--glass-top, 0px) * -1);
+    filter: var(--glass-lens) saturate(1.6) brightness(1.07);
+}
+
+/* Sin refracción (opción en Configuración, para PCs con poca placa de video). */
+html[data-theme="glass"][data-refraction="off"]:not(.overlay-window) :is(
+    [data-slot="card"],
+    .app-sidebar,
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="sheet-content"],
+    [data-slot="tooltip-content"],
+    .hero-banner,
+    .quick-tile
+) {
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.8) brightness(1.08);
+}
+
+html[data-theme="glass"]:not(.overlay-window) :is([data-slot="popover-content"], [data-slot="select-content"], [data-slot="tooltip-content"], [data-slot="sheet-content"]) {
+    --glass-blur: 18px;
+    background-color: oklch(0.27 0.03 270 / 0.62);
+}
+
+html[data-theme="glass"]:not(.overlay-window) .app-sidebar {
+    --glass-blur: 6px;
+}
+
+/* Borde especular: más claro donde "pega la luz" (arriba a la izquierda y abajo a la derecha). */
+html[data-theme="glass"] :is([data-slot="card"], .app-sidebar, [data-slot="popover-content"], [data-slot="select-content"], .hero-banner, .quick-tile, .overlay-panel)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: var(--glass-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+}
+
+/* Brillo de la superficie y reflejo que sigue al puntero. */
+html[data-theme="glass"] :is([data-slot="card"], .app-sidebar, .hero-banner, .quick-tile, .overlay-panel)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+        radial-gradient(120% 55% at 18% -12%, oklch(1 0 0 / 0.13), transparent 58%),
+        radial-gradient(22rem circle at var(--glass-x, 50%) var(--glass-y, -40%), oklch(1 0 0 / calc(0.09 * var(--glass-light, 0))), transparent 62%);
+    mix-blend-mode: plus-lighter;
+}
+
+html[data-theme="glass"] .app-sidebar {
+    margin: 0.5rem 0 0.5rem 0.5rem;
+    height: calc(100svh - 1rem);
+    border-radius: 1.25rem;
+    border-right-color: transparent;
+}
+
+html[data-theme="glass"] [data-slot="sidebar-menu-button"][data-active="true"] {
+    background: oklch(1 0 0 / 0.14);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.3), 0 4px 14px -8px oklch(0 0 0 / 0.6);
+    border-radius: 0.85rem;
+}
+
+/* Botones en cápsula, de vidrio; el principal, vidrio teñido de azul. */
+html[data-theme="glass"] [data-slot="button"] {
+    border-radius: 9999px;
+}
+
+html[data-theme="glass"] [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]) {
+    background-color: oklch(1 0 0 / 0.08);
+    border-color: oklch(1 0 0 / 0.16);
+    -webkit-backdrop-filter: blur(10px) saturate(1.6);
+    backdrop-filter: blur(10px) saturate(1.6);
+    box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.34),
+        inset 0 -1px 0 oklch(1 0 0 / 0.06),
+        0 4px 14px -6px oklch(0 0 0 / 0.5);
+}
+
+html[data-theme="glass"] [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]):hover {
+    background-color: oklch(1 0 0 / 0.16);
+}
+
+html[data-theme="glass"] [data-slot="button"][data-variant="default"] {
+    background-color: oklch(0.66 0.16 248 / 0.86);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.3), oklch(1 0 0 / 0) 55%);
+    box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.55),
+        inset 0 -1px 0 oklch(0 0 0 / 0.12),
+        0 6px 20px -6px oklch(0.66 0.16 248 / 0.75);
+}
+
+html[data-theme="glass"] [data-slot="button"][data-variant="default"]:hover {
+    background-color: oklch(0.7 0.16 248 / 0.92);
+}
+
+html[data-theme="glass"] [data-slot="badge"] {
+    border-radius: 9999px;
+}
+
+html[data-theme="glass"] :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"]) {
+    background-color: oklch(1 0 0 / 0.07);
+    border-color: oklch(1 0 0 / 0.16);
+    border-radius: 0.8rem;
+    box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.25);
+}
+
+html[data-theme="glass"] .gold-rule {
+    background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.4), transparent);
+}
+
+/* Overlay de vidrio. La ventana del overlay es transparente sobre el juego: el navegador no
+   puede ver ni desenfocar el juego de atrás, así que los paneles llevan tinte, borde especular
+   y brillo, sin refracción. */
+html[data-theme="glass"] .overlay-panel {
+    border-color: transparent;
+    border-radius: 1.1rem;
+    background-image: linear-gradient(160deg, oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.02) 45%, oklch(1 0 0 / 0.06));
+    box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.45),
+        inset 0 0 20px oklch(1 0 0 / 0.06),
+        0 14px 36px -12px oklch(0 0 0 / 0.7);
+}
+
+html:is([data-theme="shadcn"], [data-theme="glass"]) .overlay-panel h2 {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 12px;
 }

@@ -26,10 +26,10 @@ export function AppSidebar() {
   // Mensajes sin leer y solicitudes nuevas, al lado de Amigos.
   const friendsBadge = social.totalUnread + social.pendingIncoming
   return (
-    <Sidebar collapsible="none" className="h-svh border-r bg-gradient-to-b from-sidebar to-[oklch(0.12_0.016_48)]">
+    <Sidebar collapsible="none" className="app-sidebar h-svh border-r">
       <SidebarHeader className="px-3 pt-4 pb-2">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-10 items-center justify-center rounded-xl border border-primary/50 bg-gradient-to-b from-[#3a2716] to-[#22170d] shadow-[inset_0_1px_0_rgb(255_220_150/0.15)]">
+          <span className="brand-tile flex size-10 items-center justify-center rounded-xl border border-primary/50">
             <BrandMark className="size-6 text-primary" />
           </span>
           <div className="min-w-0">

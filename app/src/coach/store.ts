@@ -233,3 +233,19 @@ export const DEFAULT_ACCOUNT: Account = { profileId: null, name: null, country: 
 export function useAccount() {
   return useSharedState<Account>('account', DEFAULT_ACCOUNT)
 }
+
+// --- Apariencia: tema de la ventana principal y del overlay ---
+
+export type ThemeId = 'classic' | 'shadcn' | 'glass'
+
+export interface Appearance {
+  theme: ThemeId
+  // Liquid Glass: refracción de lo que está detrás (filtro SVG). Apagada queda el vidrio esmerilado.
+  refraction: boolean
+}
+
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'classic', refraction: true }
+
+export function useAppearance() {
+  return useSharedState<Appearance>('appearance', DEFAULT_APPEARANCE)
+}

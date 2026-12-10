@@ -6,6 +6,7 @@ import { useApp } from '@/app/appState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { GameSection, ToggleRow } from '@/components/coach/OverlaySettingsForm'
+import { AppearanceCard } from '@/components/theme/AppearanceCard'
 import { ReadingSettings } from '@/components/coach/ReadingTest'
 import { SoundPicker } from '@/components/coach/SoundPicker'
 import { VoicePicker } from '@/components/coach/VoicePicker'
@@ -68,6 +69,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <AppearanceCard />
       <div className="columns-1 gap-4 md:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
       <Card>
         <CardHeader>
